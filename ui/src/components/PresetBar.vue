@@ -17,199 +17,48 @@ defineEmits<{
 </script>
 
 <template>
-  <footer class="preset-bar">
-    <div class="presets">
-      <span class="label">{{ t('presets.label') }}</span>
-      <div class="buttons">
+  <footer class="flex shrink-0 flex-wrap items-center justify-between gap-5 border-t border-border bg-panel px-[22px] py-3 max-[700px]:justify-center">
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="whitespace-nowrap text-[11px] uppercase tracking-[2px] text-muted">{{ t('presets.label') }}</span>
+      <div class="flex flex-wrap gap-1.5">
         <button
           v-for="id in presets"
           :key="id"
-          class="preset-btn"
-          :class="{ active: id === selected }"
+          class="flex cursor-pointer items-center gap-1.5 rounded-[10px] border bg-card px-[11px] py-2 text-[12.5px] text-muted transition-[border-color,color,background] duration-150 hover:border-border hover:text-text"
+          :class="id === selected ? 'border-gold bg-[rgba(201,164,92,0.08)] text-gold' : 'border-border-soft'"
           @click="$emit('select', id)"
         >
-          <img src="/icons/icon_preset.png" alt="" />
+          <img class="h-4 w-4 object-contain" src="/icons/icon_preset.png" alt="" />
           <span>{{ t('presets.preset', { id }) }}</span>
         </button>
       </div>
     </div>
 
-    <div class="right">
-      <div class="master">
-        <span class="label">{{ t('presets.allVoices') }}</span>
-        <button class="switch" :class="{ on: allOn }" @click="$emit('master', !allOn)">
-          <span class="knob"></span>
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2.5">
+        <span class="whitespace-nowrap text-[11px] uppercase tracking-[2px] text-muted">{{ t('presets.allVoices') }}</span>
+        <button
+          class="relative h-6 w-11 cursor-pointer rounded-xl border-none transition-colors duration-200"
+          :class="allOn ? 'bg-green' : 'bg-switch-off'"
+          @click="$emit('master', !allOn)"
+        >
+          <span
+            class="absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full transition-transform duration-200"
+            :class="allOn ? 'translate-x-5 bg-white' : 'bg-[#dfe3e8]'"
+          ></span>
         </button>
       </div>
 
-      <div class="divider"></div>
+      <div class="h-[34px] w-px bg-border"></div>
 
-      <button class="reset" :title="t('presets.turnOffAll')" @click="$emit('reset')">
-        <img src="/icons/icon_trash.png" alt="" />
+      <button class="flex cursor-pointer rounded-lg border-none bg-transparent p-1.5 hover:bg-card" :title="t('presets.turnOffAll')" @click="$emit('reset')">
+        <img class="h-[22px] w-[22px] object-contain" src="/icons/icon_trash.png" alt="" />
       </button>
 
-      <div class="state">
-        <div class="state-label">{{ t('presets.currentState') }}</div>
-        <div class="state-count">{{ t('presets.activeStops', { active: activeCount, total }) }}</div>
+      <div class="text-right max-[700px]:text-center">
+        <div class="text-[13px] font-semibold">{{ t('presets.currentState') }}</div>
+        <div class="mt-0.5 text-[11px] text-muted">{{ t('presets.activeStops', { active: activeCount, total }) }}</div>
       </div>
     </div>
   </footer>
 </template>
-
-<style scoped>
-.preset-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 12px 22px;
-  background: var(--panel);
-  border-top: 1px solid var(--border);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-
-.presets {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.label {
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.buttons {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.preset-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 11px;
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-  color: var(--muted);
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-}
-
-.preset-btn:hover {
-  border-color: var(--border);
-  color: var(--text);
-}
-
-.preset-btn.active {
-  border-color: var(--gold);
-  color: var(--gold);
-  background: rgba(201, 164, 92, 0.08);
-}
-
-.preset-btn img {
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
-}
-
-.right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.master {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.switch {
-  width: 44px;
-  height: 24px;
-  border-radius: 12px;
-  background: var(--switch-off);
-  border: none;
-  position: relative;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.switch.on {
-  background: var(--green);
-}
-
-.knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #dfe3e8;
-  transition: transform 0.2s;
-}
-
-.switch.on .knob {
-  transform: translateX(20px);
-  background: #fff;
-}
-
-.divider {
-  width: 1px;
-  height: 34px;
-  background: var(--border);
-}
-
-.reset {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 6px;
-  border-radius: 8px;
-  display: flex;
-}
-
-.reset:hover {
-  background: var(--card);
-}
-
-.reset img {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-}
-
-.state {
-  text-align: right;
-}
-
-.state-label {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.state-count {
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 2px;
-}
-
-@media (max-width: 700px) {
-  .preset-bar {
-    justify-content: center;
-  }
-  .state {
-    text-align: center;
-  }
-}
-</style>

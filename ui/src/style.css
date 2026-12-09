@@ -1,44 +1,61 @@
-:root {
-  --bg: #0b0d10;
-  --panel: #14161b;
-  --card: #16181d;
-  --border: #23262d;
-  --border-soft: #1c1f25;
-  --text: #e8e6e1;
-  --muted: #8a8f98;
-  --gold: #c9a45c;
-  --gold-dim: #8a744a;
-  --green: #2fbf71;
-  --switch-off: #3a3f47;
-  --red: #e05252;
+@import "tailwindcss";
+
+/* Design tokens: the old :root palette, exposed as Tailwind theme colors
+   (bg-bg, bg-panel, text-gold, border-border, ...). */
+@theme {
+  --color-bg: #0b0d10;
+  --color-panel: #14161b;
+  --color-card: #16181d;
+  --color-border: #23262d;
+  --color-border-soft: #1c1f25;
+  --color-text: #e8e6e1;
+  --color-muted: #8a8f98;
+  --color-gold: #c9a45c;
+  --color-gold-dim: #8a744a;
+  --color-green: #2fbf71;
+  --color-switch-off: #3a3f47;
+  --color-red: #e05252;
+
+  --font-display: Georgia, 'Times New Roman', serif;
+
+  --animate-pulse-dot: pulse-dot 1s infinite;
+
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
 
-html,
-body,
-#app {
-  height: 100%;
-}
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
 
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  overscroll-behavior: none;
-}
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
 
-button {
-  font-family: inherit;
-}
+  button {
+    font-family: inherit;
+  }
 
-img {
-  -webkit-user-drag: none;
-  user-select: none;
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
 }

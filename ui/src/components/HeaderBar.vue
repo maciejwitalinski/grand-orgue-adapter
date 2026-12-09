@@ -14,180 +14,50 @@ defineEmits<{
 </script>
 
 <template>
-  <header class="header">
-    <div class="brand">
-      <img class="logo" src="/icons/logo.png" alt="Grand Orgue" />
-      <div class="titles">
-        <h1>Grand Orgue</h1>
-        <div class="subtitle">{{ t('app.subtitle') }}</div>
+  <header class="flex shrink-0 items-center justify-between border-b border-border bg-panel px-[22px] py-[14px]">
+    <div class="flex items-center gap-[14px]">
+      <img class="h-[42px] w-[42px] object-contain" src="/icons/logo.png" alt="Grand Orgue" />
+      <div>
+        <h1 class="font-display text-2xl font-semibold leading-[1.1] tracking-[0.5px] max-sm:text-[19px]">Grand Orgue</h1>
+        <div class="mt-[3px] text-[10px] uppercase tracking-[3px] text-muted">{{ t('app.subtitle') }}</div>
       </div>
     </div>
 
-    <div class="right">
-      <div class="conn">
-        <span class="dot" :class="health ? 'ok' : 'bad'"></span>
-        <div class="conn-text">
-          <div class="conn-label">{{ health ? t('header.connected') : t('header.disconnected') }}</div>
-          <div class="conn-church">{{ church }}</div>
+    <div class="flex items-center gap-[18px]">
+      <div class="flex items-center gap-[9px]">
+        <span
+          class="h-[9px] w-[9px] shrink-0 rounded-full"
+          :class="health ? 'bg-green shadow-[0_0_6px_rgba(47,191,113,0.6)]' : 'bg-red'"
+        ></span>
+        <div class="max-sm:hidden">
+          <div class="text-[13px] font-semibold">{{ health ? t('header.connected') : t('header.disconnected') }}</div>
+          <div class="text-[11px] text-muted">{{ church }}</div>
         </div>
       </div>
 
       <div
         v-if="health"
-        class="midi"
-        :class="{ live: health.midi.available }"
+        class="flex cursor-default items-center gap-1.5 rounded-[20px] border border-border px-2.5 py-[5px]"
         :title="health.midi.available ? t('header.midiTooltip', { output: health.midi.output }) : t('header.demoTooltip')"
       >
-        <span class="midi-dot"></span>
-        <span class="midi-label">MIDI</span>
+        <span
+          class="h-[7px] w-[7px] rounded-full"
+          :class="health.midi.available ? 'bg-green shadow-[0_0_5px_rgba(47,191,113,0.6)]' : 'bg-switch-off'"
+        ></span>
+        <span class="text-[11px] tracking-[1px]" :class="health.midi.available ? 'text-text' : 'text-muted'">MIDI</span>
       </div>
 
       <button
-        class="gear"
+        class="flex cursor-pointer rounded-lg border-none bg-transparent p-1.5 hover:bg-card"
         :title="t('header.mapping')"
         @click="$emit('open-mapping')"
       >
-        <img src="/icons/icon_note.png" :alt="t('header.mapping')" />
+        <img class="h-6 w-6 object-contain" src="/icons/icon_note.png" :alt="t('header.mapping')" />
       </button>
 
-      <button class="gear" :title="t('header.settings')" @click="$emit('open-settings')">
-        <img src="/icons/icon_gear.png" :alt="t('header.settings')" />
+      <button class="flex cursor-pointer rounded-lg border-none bg-transparent p-1.5 hover:bg-card" :title="t('header.settings')" @click="$emit('open-settings')">
+        <img class="h-6 w-6 object-contain" src="/icons/icon_gear.png" :alt="t('header.settings')" />
       </button>
     </div>
   </header>
 </template>
-
-<style scoped>
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 22px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.logo {
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
-}
-
-.titles h1 {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  line-height: 1.1;
-}
-
-.subtitle {
-  color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  margin-top: 3px;
-}
-
-.right {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.conn {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--red);
-  flex-shrink: 0;
-}
-
-.dot.ok {
-  background: var(--green);
-  box-shadow: 0 0 6px rgba(47, 191, 113, 0.6);
-}
-
-.conn-label {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.conn-church {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.midi {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  cursor: default;
-}
-
-.midi-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--switch-off);
-}
-
-.midi.live .midi-dot {
-  background: var(--green);
-  box-shadow: 0 0 5px rgba(47, 191, 113, 0.6);
-}
-
-.midi-label {
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--muted);
-}
-
-.midi.live .midi-label {
-  color: var(--text);
-}
-
-.gear {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 6px;
-  border-radius: 8px;
-  display: flex;
-}
-
-.gear:hover {
-  background: var(--card);
-}
-
-.gear img {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
-
-@media (max-width: 640px) {
-  .conn-text {
-    display: none;
-  }
-  .titles h1 {
-    font-size: 19px;
-  }
-}
-</style>

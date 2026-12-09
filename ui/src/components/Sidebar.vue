@@ -13,89 +13,19 @@ defineEmits<{
 </script>
 
 <template>
-  <nav class="sidebar">
+  <nav class="flex w-[190px] shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-panel py-[14px] px-[10px] max-[900px]:w-16 max-[900px]:px-2">
     <button
       v-for="div in divisions"
       :key="div.id"
-      class="div-item"
-      :class="{ active: div.id === active }"
+      class="flex cursor-pointer items-center gap-3 rounded-[10px] border border-transparent bg-transparent p-3 text-left text-muted transition-[background,border-color] duration-150 hover:bg-card max-[900px]:justify-center max-[900px]:px-0 max-[900px]:py-[10px]"
+      :class="div.id === active ? 'border-gold-dim bg-[rgba(201,164,92,0.08)] text-text' : ''"
       @click="$emit('select', div.id)"
     >
-      <img v-if="div.icon" class="icon" :src="`/icons/${div.icon}.png`" alt="" />
-      <div class="labels">
-        <div class="name">{{ divisionName(div.name) }}</div>
-        <div class="sub">({{ div.subtitle }})</div>
+      <img v-if="div.icon" class="h-[34px] w-[34px] shrink-0 object-contain" :src="`/icons/${div.icon}.png`" alt="" />
+      <div class="max-[900px]:hidden">
+        <div class="text-sm font-semibold">{{ divisionName(div.name) }}</div>
+        <div class="mt-0.5 text-[11px] text-muted">({{ div.subtitle }})</div>
       </div>
     </button>
   </nav>
 </template>
-
-<style scoped>
-.sidebar {
-  width: 190px;
-  background: var(--panel);
-  border-right: 1px solid var(--border);
-  padding: 14px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex-shrink: 0;
-  overflow-y: auto;
-}
-
-.div-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 12px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-  text-align: left;
-  color: var(--muted);
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.div-item:hover {
-  background: var(--card);
-}
-
-.div-item.active {
-  background: rgba(201, 164, 92, 0.08);
-  border-color: var(--gold-dim);
-  color: var(--text);
-}
-
-.icon {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.name {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.sub {
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 2px;
-}
-
-@media (max-width: 900px) {
-  .sidebar {
-    width: 64px;
-    padding: 14px 8px;
-  }
-  .labels {
-    display: none;
-  }
-  .div-item {
-    justify-content: center;
-    padding: 10px 0;
-  }
-}
-</style>

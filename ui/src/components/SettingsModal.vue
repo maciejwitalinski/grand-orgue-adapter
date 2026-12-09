@@ -40,33 +40,34 @@ async function save() {
 </script>
 
 <template>
-  <div class="overlay" @click.self="$emit('close')">
-    <div class="modal">
-      <div class="head">
-        <h2>{{ t('settings.title') }}</h2>
-        <button class="close" @click="$emit('close')">×</button>
+  <div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-5" @click.self="$emit('close')">
+    <div class="w-full max-w-[440px] rounded-[14px] border border-border bg-panel px-6 py-[22px]">
+      <div class="mb-[18px] flex items-center justify-between">
+        <h2 class="font-display text-xl font-semibold">{{ t('settings.title') }}</h2>
+        <button class="cursor-pointer border-none bg-transparent px-1 text-[26px] leading-none text-muted hover:text-text" @click="$emit('close')">×</button>
       </div>
 
-      <div class="field">
-        <label for="midi">{{ t('settings.midiOutput') }}</label>
-        <select id="midi" v-model="selected">
+      <div>
+        <label for="midi" class="mb-2 block text-[13px] text-muted">{{ t('settings.midiOutput') }}</label>
+        <select id="midi" v-model="selected" class="w-full cursor-pointer rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-text">
           <option value="auto">{{ t('settings.auto') }}</option>
           <option value="">{{ t('settings.disabled') }}</option>
           <option v-for="o in midi?.outputs || []" :key="o" :value="o">{{ o }}</option>
         </select>
-        <p v-if="midi?.available" class="active-out">{{ t('settings.activeOutput', { output: midi.output }) }}</p>
-        <p v-if="midi?.error" class="warn">
+        <p v-if="midi?.available" class="mt-2.5 text-xs text-green">{{ t('settings.activeOutput', { output: midi.output }) }}</p>
+        <p v-if="midi?.error" class="mt-2.5 text-xs leading-[1.4] text-gold">
           {{ t('settings.moduleError', { error: midi.error }) }}
         </p>
-        <p v-else-if="midi && !midi.available && selected !== ''" class="warn">
+        <p v-else-if="midi && !midi.available && selected !== ''" class="mt-2.5 text-xs leading-[1.4] text-gold">
           {{ t('settings.noOutput') }}
         </p>
       </div>
 
-      <div class="field">
-        <label for="lang">{{ t('settings.language') }}</label>
+      <div class="mt-[18px]">
+        <label for="lang" class="mb-2 block text-[13px] text-muted">{{ t('settings.language') }}</label>
         <select
           id="lang"
+          class="w-full cursor-pointer rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-text"
           :value="localeSetting"
           @change="setLocaleSetting(($event.target as HTMLSelectElement).value as LocaleSetting)"
         >
@@ -76,125 +77,16 @@ async function save() {
         </select>
       </div>
 
-      <div class="actions">
-        <span v-if="saved" class="saved">{{ t('settings.saved') }}</span>
-        <button class="save" :disabled="saving" @click="save">
+      <div class="mt-5 flex items-center justify-end gap-3">
+        <span v-if="saved" class="text-[13px] text-green">{{ t('settings.saved') }}</span>
+        <button
+          class="cursor-pointer rounded-lg border-none bg-gold px-[22px] py-2.5 text-sm font-semibold text-[#14161b] disabled:cursor-default disabled:opacity-60"
+          :disabled="saving"
+          @click="save"
+        >
           {{ saving ? t('settings.saving') : t('settings.save') }}
         </button>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 20px;
-}
-
-.modal {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 22px 24px;
-  width: 100%;
-  max-width: 440px;
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.head h2 {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.close {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font-size: 26px;
-  cursor: pointer;
-  line-height: 1;
-  padding: 0 4px;
-}
-
-.close:hover {
-  color: var(--text);
-}
-
-.field label {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
-  margin-bottom: 8px;
-}
-
-.field select {
-  width: 100%;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text);
-  padding: 10px 12px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.field + .field {
-  margin-top: 18px;
-}
-
-.warn {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--gold);
-  line-height: 1.4;
-}
-
-.active-out {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--green);
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.saved {
-  color: var(--green);
-  font-size: 13px;
-}
-
-.save {
-  background: var(--gold);
-  border: none;
-  border-radius: 8px;
-  color: #14161b;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 10px 22px;
-  cursor: pointer;
-}
-
-.save:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-</style>

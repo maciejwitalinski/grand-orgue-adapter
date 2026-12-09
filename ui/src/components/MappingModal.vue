@@ -199,67 +199,72 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="overlay" @click.self="$emit('close')">
-    <div class="modal">
-      <div class="head">
-        <h2>{{ t('mapping.title') }}</h2>
-        <button class="close" @click="$emit('close')">×</button>
+  <div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-5" @click.self="$emit('close')">
+    <div class="flex max-h-[90vh] w-full max-w-[760px] flex-col rounded-[14px] border border-border bg-panel px-6 py-[22px]">
+      <div class="mb-3.5 flex shrink-0 items-center justify-between">
+        <h2 class="font-display text-xl font-semibold">{{ t('mapping.title') }}</h2>
+        <button class="cursor-pointer border-none bg-transparent px-1 text-[26px] leading-none text-muted hover:text-text" @click="$emit('close')">×</button>
       </div>
 
-      <div v-if="loadError" class="error">{{ loadError }}</div>
-      <div v-else-if="!mapping" class="loading">{{ t('mapping.loading') }}</div>
+      <div v-if="loadError" class="p-5 text-center text-red">{{ loadError }}</div>
+      <div v-else-if="!mapping" class="p-5 text-center text-muted">{{ t('mapping.loading') }}</div>
 
-      <div v-else class="content">
+      <div v-else class="min-h-0 flex-1 overflow-y-auto">
         <!-- ROUTING -->
-        <section class="sec">
-          <div class="sec-head">
-            <h3>{{ t('mapping.routing') }}</h3>
+        <section class="border-t border-border-soft py-4 first:border-t-0 first:pt-0">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-[15px] font-semibold">{{ t('mapping.routing') }}</h3>
             <button
-              class="toggle"
-              :class="{ on: mapping.enabled }"
+              class="cursor-pointer rounded-[20px] border px-4 py-1.5 text-xs font-semibold tracking-[1px]"
+              :class="mapping.enabled ? 'border-green bg-green text-bg' : 'border-border bg-card text-muted'"
               @click="toggleEnabled"
             >
               {{ mapping.enabled ? t('mapping.enabled') : t('mapping.disabled') }}
             </button>
           </div>
-          <p class="hint">
+          <p class="mt-2 mb-3 text-xs leading-[1.5] text-muted">
             {{ t('mapping.routingHint') }}
           </p>
-          <div class="channels">
-            <div v-for="c in CHANNEL_LABELS" :key="c.key" class="chan">
-              <span class="chan-label">{{ c.label }}</span>
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
+            <div v-for="c in CHANNEL_LABELS" :key="c.key" class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-2">
+              <span class="text-xs text-muted">{{ c.label }}</span>
               <input
                 type="number"
                 min="0"
                 max="15"
+                class="w-12 rounded-md border border-border bg-bg px-1.5 py-1 text-center text-[13px] text-text"
                 :value="mapping.channels[c.key]"
                 @change="mapping.channels[c.key] = Number(($event.target as HTMLInputElement).value); scheduleSave()"
               />
             </div>
           </div>
-          <p class="stats">
+          <p class="mt-2.5 text-[11px] text-muted">
             {{ t('mapping.stats', { notes: mapping.stats.notesForwarded, stops: mapping.stats.stopsSent, errors: mapping.stats.errors }) }}
           </p>
         </section>
 
         <!-- MIDI INPUTS + LEARN -->
-        <section class="sec">
-          <h3>{{ t('mapping.inputsTitle') }}</h3>
-          <div v-if="!inputs || !inputs.inputs.length" class="empty">
+        <section class="border-t border-border-soft py-4 first:border-t-0 first:pt-0">
+          <h3 class="mb-2.5 text-[15px] font-semibold">{{ t('mapping.inputsTitle') }}</h3>
+          <div v-if="!inputs || !inputs.inputs.length" class="rounded-lg border border-dashed border-border bg-card p-3 text-center text-[13px] text-muted">
             {{ t('mapping.noInputs') }}
           </div>
-          <div v-for="name in inputs?.inputs || []" :key="name" class="input-row">
-            <div class="input-info">
-              <span class="input-name">{{ name }}</span>
-              <span v-if="inputs?.opened.includes(name)" class="badge open">{{ t('mapping.badgeOpen') }}</span>
+          <div v-for="name in inputs?.inputs || []" :key="name" class="flex items-center justify-between gap-2.5 border-b border-border-soft py-2">
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="truncate text-[13px]">{{ name }}</span>
+              <span
+                v-if="inputs?.opened.includes(name)"
+                class="shrink-0 rounded-[10px] border px-2 py-0.5 text-[10px]"
+                :class="inputs?.opened.includes(name) ? 'border-green text-green' : 'border-border bg-card text-muted'"
+              >{{ t('mapping.badgeOpen') }}</span>
             </div>
-            <div class="input-actions">
-              <button class="btn sm" @click="toggleInputPort(name)">
+            <div class="flex shrink-0 gap-1.5">
+              <button class="cursor-pointer rounded-lg border border-border bg-card px-2.5 py-[5px] text-xs text-text hover:border-gold-dim" @click="toggleInputPort(name)">
                 {{ inputs?.opened.includes(name) ? t('mapping.close') : t('mapping.open') }}
               </button>
               <button
                 v-if="learnInput !== name"
-                class="btn sm gold"
+                class="cursor-pointer rounded-lg border border-gold bg-gold px-2.5 py-[5px] text-xs font-semibold text-[#14161b] hover:border-gold-dim"
                 @click="startLearn(name)"
               >
                 {{ t('mapping.learn') }}
@@ -268,27 +273,27 @@ onUnmounted(() => {
           </div>
 
           <!-- Learn panel -->
-          <div v-if="learnInput" class="learn-panel">
-            <div class="learn-head">
-              <span class="pulse"></span>
+          <div v-if="learnInput" class="mt-3 rounded-[10px] border border-gold-dim bg-card p-3.5">
+            <div class="flex items-center gap-2 text-[13px]">
+              <span class="h-[9px] w-[9px] animate-pulse-dot rounded-full bg-red"></span>
               {{ t('mapping.learnRecordOn') }} <strong>{{ learnInput }}</strong>
-              <span class="count">{{ t('mapping.learnEvents', { count: learnEvents.length }) }}</span>
+              <span class="ml-auto text-[11px] text-muted">{{ t('mapping.learnEvents', { count: learnEvents.length }) }}</span>
             </div>
-            <div v-if="learnRange" class="learn-range">
+            <div v-if="learnRange" class="my-2.5 text-sm text-gold">
               {{ t('mapping.learnRange', { min: learnRange.min, max: learnRange.max, count: learnRange.count }) }}
             </div>
-            <div v-else class="learn-range muted">{{ t('mapping.learnWaiting') }}</div>
-            <div class="learn-form">
-              <input v-model="newLabel" :placeholder="t('mapping.learnNamePlaceholder')" class="inp" />
-              <select v-model="newRole" class="inp">
+            <div v-else class="my-2.5 text-sm text-muted">{{ t('mapping.learnWaiting') }}</div>
+            <div class="mb-2.5 flex gap-2">
+              <input v-model="newLabel" class="flex-1 rounded-md border border-border bg-bg px-[9px] py-[7px] text-[13px] text-text" :placeholder="t('mapping.learnNamePlaceholder')" />
+              <select v-model="newRole" class="flex-1 rounded-md border border-border bg-bg px-[9px] py-[7px] text-[13px] text-text">
                 <option v-for="(label, role) in ROLE_LABELS" :key="role" :value="role">
                   {{ label }}
                 </option>
               </select>
             </div>
-            <div class="learn-actions">
-              <button class="btn" @click="stopLearn">{{ t('mapping.cancel') }}</button>
-              <button class="btn gold" :disabled="!learnRange" @click="addInputFromLearn">
+            <div class="flex justify-end gap-2">
+              <button class="cursor-pointer rounded-lg border border-border bg-card px-3.5 py-2 text-[13px] text-text hover:border-gold-dim" @click="stopLearn">{{ t('mapping.cancel') }}</button>
+              <button class="cursor-pointer rounded-lg border border-gold bg-gold px-3.5 py-2 text-[13px] font-semibold text-[#14161b] hover:border-gold-dim disabled:cursor-default disabled:opacity-50" :disabled="!learnRange" @click="addInputFromLearn">
                 {{ t('mapping.addToMapping') }}
               </button>
             </div>
@@ -296,30 +301,30 @@ onUnmounted(() => {
         </section>
 
         <!-- KEYBOARD MAPPING -->
-        <section class="sec">
-          <h3>{{ t('mapping.keyboardMapping') }}</h3>
-          <div v-if="!mapping.inputs.length" class="empty">
+        <section class="border-t border-border-soft py-4 first:border-t-0 first:pt-0">
+          <h3 class="mb-2.5 text-[15px] font-semibold">{{ t('mapping.keyboardMapping') }}</h3>
+          <div v-if="!mapping.inputs.length" class="rounded-lg border border-dashed border-border bg-card p-3 text-center text-[13px] text-muted">
             {{ t('mapping.noMappedInputs') }}
           </div>
-          <div v-for="input in mapping.inputs" :key="input.id" class="map-row">
-            <div class="map-line">
-              <input :value="input.label" class="inp label" @change="input.label = ($event.target as HTMLInputElement).value; scheduleSave()" />
-              <select :value="input.role" class="inp" @change="input.role = ($event.target as HTMLSelectElement).value as DivisionRole; scheduleSave()">
+          <div v-for="input in mapping.inputs" :key="input.id" class="border-b border-border-soft py-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <input class="min-w-[120px] flex-1 rounded-md border border-border bg-bg px-[9px] py-[7px] text-[13px] text-text" :value="input.label" @change="input.label = ($event.target as HTMLInputElement).value; scheduleSave()" />
+              <select class="rounded-md border border-border bg-bg px-[9px] py-[7px] text-[13px] text-text" :value="input.role" @change="input.role = ($event.target as HTMLSelectElement).value as DivisionRole; scheduleSave()">
                 <option v-for="(label, role) in ROLE_LABELS" :key="role" :value="role">{{ label }}</option>
               </select>
-              <button class="btn sm danger" @click="removeInput(input.id)">{{ t('mapping.remove') }}</button>
+              <button class="cursor-pointer rounded-lg border border-border bg-card px-2.5 py-[5px] text-xs text-red hover:border-gold-dim" @click="removeInput(input.id)">{{ t('mapping.remove') }}</button>
             </div>
-            <div class="map-line subtle">
-              <label>{{ t('mapping.transpose') }}
-                <input type="number" min="-24" max="24" :value="input.transpose" @change="input.transpose = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+              <label class="flex items-center gap-[5px]">{{ t('mapping.transpose') }}
+                <input type="number" min="-24" max="24" class="w-14 rounded-md border border-border bg-bg px-1.5 py-1 text-center text-xs text-text" :value="input.transpose" @change="input.transpose = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
               </label>
-              <label>{{ t('mapping.from') }}
-                <input type="number" min="0" max="127" :value="input.lowNote" @change="input.lowNote = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
+              <label class="flex items-center gap-[5px]">{{ t('mapping.from') }}
+                <input type="number" min="0" max="127" class="w-14 rounded-md border border-border bg-bg px-1.5 py-1 text-center text-xs text-text" :value="input.lowNote" @change="input.lowNote = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
               </label>
-              <label>{{ t('mapping.to') }}
-                <input type="number" min="0" max="127" :value="input.highNote" @change="input.highNote = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
+              <label class="flex items-center gap-[5px]">{{ t('mapping.to') }}
+                <input type="number" min="0" max="127" class="w-14 rounded-md border border-border bg-bg px-1.5 py-1 text-center text-xs text-text" :value="input.highNote" @change="input.highNote = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
               </label>
-              <label class="chk">
+              <label class="flex cursor-pointer items-center gap-[5px]">
                 <input type="checkbox" :checked="input.stopControl" @change="input.stopControl = ($event.target as HTMLInputElement).checked; scheduleSave()" />
                 {{ t('mapping.stops') }}
               </label>
@@ -328,42 +333,43 @@ onUnmounted(() => {
         </section>
 
         <!-- STOP MAPPING -->
-        <section class="sec">
-          <div class="sec-head">
-            <h3>{{ t('mapping.stopMapping') }}</h3>
-            <div class="autoassign">
-              <label>{{ t('mapping.fromNote') }}
-                <input type="number" min="0" max="127" v-model.number="firstNote" />
+        <section class="border-t border-border-soft py-4 first:border-t-0 first:pt-0">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-[15px] font-semibold">{{ t('mapping.stopMapping') }}</h3>
+            <div class="flex items-center gap-3 text-xs text-muted">
+              <label class="flex items-center gap-[5px]">{{ t('mapping.fromNote') }}
+                <input type="number" min="0" max="127" class="w-14 rounded-md border border-border bg-bg px-1.5 py-1 text-center text-xs text-text" v-model.number="firstNote" />
               </label>
-              <label class="chk">
+              <label class="flex cursor-pointer items-center gap-[5px]">
                 <input type="checkbox" v-model="respectKeyboard" />
                 {{ t('mapping.avoidKeyboardRanges') }}
               </label>
-              <button class="btn gold sm" @click="autoAssign">{{ t('mapping.autoAssign') }}</button>
+              <button class="cursor-pointer rounded-lg border border-gold bg-gold px-2.5 py-[5px] text-xs font-semibold text-[#14161b] hover:border-gold-dim" @click="autoAssign">{{ t('mapping.autoAssign') }}</button>
             </div>
           </div>
 
-          <div v-if="collisions.hard.length" class="warn hard">
+          <div v-if="collisions.hard.length" class="mb-2.5 rounded-lg border border-red bg-[rgba(224,82,82,0.12)] px-2.5 py-2 text-xs leading-[1.5] text-red">
             ⚠ {{ t('mapping.hardCollisions') }}
             <span v-for="c in collisions.hard" :key="'h' + c.note">
               {{ t('mapping.noteLabel', { note: c.note }) }}: {{ c.stops.join(' / ') }}
             </span>
           </div>
-          <div v-if="collisions.soft.length" class="warn soft">
+          <div v-if="collisions.soft.length" class="mb-2.5 rounded-lg border border-gold-dim bg-[rgba(201,164,92,0.1)] px-2.5 py-2 text-xs leading-[1.5] text-gold">
             ⚠ {{ t('mapping.softCollisions') }}
             {{ collisions.soft.map((c) => c.note).join(', ') }}
           </div>
 
-          <div v-if="!mapping.stops.length" class="empty">
+          <div v-if="!mapping.stops.length" class="rounded-lg border border-dashed border-border bg-card p-3 text-center text-[13px] text-muted">
             {{ t('mapping.noStopMapping') }}
           </div>
-          <div v-else class="stops-grid">
-            <div v-for="s in mapping.stops" :key="s.stopKey" class="stop-map">
-              <span class="stop-name">{{ s.label }}</span>
+          <div v-else class="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
+            <div v-for="s in mapping.stops" :key="s.stopKey" class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-[7px]">
+              <span class="truncate text-xs">{{ s.label }}</span>
               <input
                 type="number"
                 min="0"
                 max="127"
+                class="w-12 shrink-0 rounded-md border border-border bg-bg px-1.5 py-1 text-center text-xs text-text"
                 :value="s.note"
                 @change="s.note = Number(($event.target as HTMLInputElement).value); scheduleSave()"
               />
@@ -375,446 +381,3 @@ onUnmounted(() => {
   </div>
 </template>
 
-<style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 20px;
-}
-
-.modal {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 22px 24px;
-  width: 100%;
-  max-width: 760px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-  flex-shrink: 0;
-}
-
-.head h2 {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.close {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font-size: 26px;
-  cursor: pointer;
-  line-height: 1;
-  padding: 0 4px;
-}
-
-.close:hover {
-  color: var(--text);
-}
-
-.content {
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-}
-
-.error {
-  color: var(--red);
-  padding: 20px;
-  text-align: center;
-}
-
-.loading {
-  color: var(--muted);
-  padding: 20px;
-  text-align: center;
-}
-
-.sec {
-  border-top: 1px solid var(--border-soft);
-  padding: 16px 0;
-}
-
-.sec:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-
-.sec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.sec h3 {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
-.sec-head h3 {
-  margin-bottom: 0;
-}
-
-.hint {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.5;
-  margin: 8px 0 12px;
-}
-
-.toggle {
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--muted);
-  border-radius: 20px;
-  padding: 6px 16px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  cursor: pointer;
-}
-
-.toggle.on {
-  background: var(--green);
-  border-color: var(--green);
-  color: #0b0d10;
-}
-
-.channels {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 10px;
-}
-
-.chan {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-
-.chan-label {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.chan input {
-  width: 48px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 4px 6px;
-  font-size: 13px;
-  text-align: center;
-}
-
-.stats {
-  margin-top: 10px;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.empty {
-  font-size: 13px;
-  color: var(--muted);
-  padding: 12px;
-  background: var(--card);
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  text-align: center;
-}
-
-.input-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-soft);
-}
-
-.input-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.input-name {
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.badge {
-  font-size: 10px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  flex-shrink: 0;
-}
-
-.badge.open {
-  color: var(--green);
-  border-color: var(--green);
-}
-
-.input-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.btn {
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 8px 14px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.btn:hover {
-  border-color: var(--gold-dim);
-}
-
-.btn.sm {
-  padding: 5px 10px;
-  font-size: 12px;
-}
-
-.btn.gold {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: #14161b;
-  font-weight: 600;
-}
-
-.btn.gold:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.btn.danger {
-  color: var(--red);
-}
-
-.learn-panel {
-  margin-top: 12px;
-  background: var(--card);
-  border: 1px solid var(--gold-dim);
-  border-radius: 10px;
-  padding: 14px;
-}
-
-.learn-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.pulse {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--red);
-  animation: pulse 1s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-.count {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.learn-range {
-  margin: 10px 0;
-  font-size: 14px;
-  color: var(--gold);
-}
-
-.learn-range.muted {
-  color: var(--muted);
-}
-
-.learn-form {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.inp {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 7px 9px;
-  font-size: 13px;
-}
-
-.learn-form .inp {
-  flex: 1;
-}
-
-.learn-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-.map-row {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-soft);
-}
-
-.map-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.map-line .label {
-  flex: 1;
-  min-width: 120px;
-}
-
-.map-line.subtle {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.map-line.subtle label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.map-line.subtle input[type='number'] {
-  width: 56px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 4px 6px;
-  font-size: 12px;
-  text-align: center;
-}
-
-.chk {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-}
-
-.autoassign {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.autoassign input[type='number'] {
-  width: 56px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 4px 6px;
-  font-size: 12px;
-  text-align: center;
-}
-
-.warn {
-  font-size: 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  margin-bottom: 10px;
-  line-height: 1.5;
-}
-
-.warn.hard {
-  background: rgba(224, 82, 82, 0.12);
-  color: var(--red);
-  border: 1px solid var(--red);
-}
-
-.warn.soft {
-  background: rgba(201, 164, 92, 0.1);
-  color: var(--gold);
-  border: 1px solid var(--gold-dim);
-}
-
-.stops-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.stop-map {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 7px 10px;
-}
-
-.stop-name {
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.stop-map input {
-  width: 48px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 4px 6px;
-  font-size: 12px;
-  text-align: center;
-  flex-shrink: 0;
-}
-</style>

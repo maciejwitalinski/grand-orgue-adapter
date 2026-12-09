@@ -150,7 +150,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="flex h-full flex-col">
     <HeaderBar
       :health="health"
       :church="organ?.church || ''"
@@ -158,20 +158,20 @@ onUnmounted(() => {
       @open-mapping="mappingOpen = true"
     />
 
-    <div v-if="loadError" class="load-error">
+    <div v-if="loadError" class="flex flex-1 items-center justify-center p-10 text-center text-[15px] text-red">
       {{ t('app.loadError', { error: loadError }) }}
     </div>
 
-    <div v-else-if="!organ" class="loading">{{ t('app.loading') }}</div>
+    <div v-else-if="!organ" class="flex flex-1 items-center justify-center p-10 text-center text-[15px] text-muted">{{ t('app.loading') }}</div>
 
-    <div v-else class="body">
+    <div v-else class="flex min-h-0 flex-1">
       <Sidebar
         :divisions="organ.divisions"
         :active="activeDivision"
         @select="activeDivision = $event"
       />
-      <main class="stops">
-        <div class="grid">
+      <main class="flex-1 overflow-y-auto p-5">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
           <StopCard
             v-for="stop in currentDivision?.stops || []"
             :key="stop.key"
@@ -204,45 +204,3 @@ onUnmounted(() => {
     <MappingModal v-if="mappingOpen" @close="mappingOpen = false" />
   </div>
 </template>
-
-<style scoped>
-.app {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.stops {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-}
-
-.loading,
-.load-error {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: 15px;
-  padding: 40px;
-  text-align: center;
-}
-
-.load-error {
-  color: var(--red);
-}
-</style>
