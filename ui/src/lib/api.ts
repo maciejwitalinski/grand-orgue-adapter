@@ -51,7 +51,7 @@ export const api = {
       body: JSON.stringify(settings),
     }),
 
-  // ---- Mapowanie MIDI ----
+  // ---- MIDI mapping ----
   midiInputs: () => request<MidiInputStatus>('/api/midi/inputs'),
   openMidiInput: (name: string) =>
     request<{ ok: boolean; status: MidiInputStatus }>('/api/midi/inputs/open', {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { api } from '../lib/api';
+import { t } from '../lib/i18n';
 import type { MidiStatus } from '../lib/types';
 
 const props = defineProps<{
@@ -41,30 +42,30 @@ async function save() {
   <div class="overlay" @click.self="$emit('close')">
     <div class="modal">
       <div class="head">
-        <h2>Ustawienia</h2>
+        <h2>{{ t('settings.title') }}</h2>
         <button class="close" @click="$emit('close')">×</button>
       </div>
 
       <div class="field">
-        <label for="midi">Wyjście MIDI (GrandOrgue)</label>
+        <label for="midi">{{ t('settings.midiOutput') }}</label>
         <select id="midi" v-model="selected">
-          <option value="auto">Automatycznie (GrandOrgue)</option>
-          <option value="">Wyłączone (tryb demo)</option>
+          <option value="auto">{{ t('settings.auto') }}</option>
+          <option value="">{{ t('settings.disabled') }}</option>
           <option v-for="o in midi?.outputs || []" :key="o" :value="o">{{ o }}</option>
         </select>
-        <p v-if="midi?.available" class="active-out">Aktywne wyjście: {{ midi.output }}</p>
+        <p v-if="midi?.available" class="active-out">{{ t('settings.activeOutput', { output: midi.output }) }}</p>
         <p v-if="midi?.error" class="warn">
-          Moduł MIDI niedostępny: {{ midi.error }}
+          {{ t('settings.moduleError', { error: midi.error }) }}
         </p>
         <p v-else-if="midi && !midi.available && selected !== ''" class="warn">
-          Brak wyjścia MIDI — aplikacja działa w trybie demo (bez dźwięku).
+          {{ t('settings.noOutput') }}
         </p>
       </div>
 
       <div class="actions">
-        <span v-if="saved" class="saved">Zapisano</span>
+        <span v-if="saved" class="saved">{{ t('settings.saved') }}</span>
         <button class="save" :disabled="saving" @click="save">
-          {{ saving ? 'Zapisywanie…' : 'Zapisz' }}
+          {{ saving ? t('settings.saving') : t('settings.save') }}
         </button>
       </div>
     </div>

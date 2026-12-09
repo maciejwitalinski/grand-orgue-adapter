@@ -7,6 +7,7 @@ import PresetBar from './components/PresetBar.vue';
 import SettingsModal from './components/SettingsModal.vue';
 import MappingModal from './components/MappingModal.vue';
 import { api } from './lib/api';
+import { t } from './lib/i18n';
 import type { Health, Organ, PistonState, Presets, Stop } from './lib/types';
 
 const PRESET_IDS = ['1', '2', '3', '4', '5', '6', '7', '8'];
@@ -61,18 +62,18 @@ async function applyPreset(id: string, sendToOrgan: boolean) {
     try {
       await api.setPistons(fullState());
     } catch (_) {
-      /* serwer niedostępny — stan i tak się zmienił lokalnie */
+      /* server unavailable — the state changed locally anyway */
     }
   }
 }
 
 function scheduleSave() {
-  // Złap preset i stan TERAZ — dzięki temu, jeśli użytkownik przełączy preset
-  // zanim debounce (500 ms) minie, zapis i tak trafi we właściwy preset.
+  // Capture the preset and state NOW — that way, if the user switches presets
+  // before the debounce (500 ms) elapses, the save still lands in the right preset.
   const id = selectedPreset.value;
   const state = fullState();
-  // Optymistyczna aktualizacja w pamięci — przełączanie presetów od razu widzi
-  // najnowszy stan (nie muszę czekać, aż serwer potwierdzi zapis).
+  // Optimistic in-memory update — preset switching immediately sees the
+  // latest state (no need to wait for the server to confirm the save).
   presets.value = { ...presets.value, [id]: state };
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
@@ -86,7 +87,7 @@ function scheduleSave() {
 
 async function toggleStop(stop: Stop) {
   stopStates.value = { ...stopStates.value, [stop.key]: !stopStates.value[stop.key] };
-  scheduleSave(); // synchronicznie — łapie preset+stan zanim cokolwiek await-uje
+  scheduleSave(); // synchronous — captures preset+state before anything awaits
   try {
     await api.setPiston(stop.key, !!stopStates.value[stop.key]);
   } catch (_) {
@@ -158,10 +159,10 @@ onUnmounted(() => {
     />
 
     <div v-if="loadError" class="load-error">
-      Nie udało się połączyć z serwerem: {{ loadError }}
+      {{ t('app.loadError', { error: loadError }) }}
     </div>
 
-    <div v-else-if="!organ" class="loading">Ładowanie…</div>
+    <div v-else-if="!organ" class="loading">{{ t('app.loading') }}</div>
 
     <div v-else class="body">
       <Sidebar

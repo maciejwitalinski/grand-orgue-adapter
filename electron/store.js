@@ -1,5 +1,5 @@
-// Trwałość: presety i ustawienia w plikach JSON w katalogu danych aplikacji
-// (app.getPath('userData') w Electronie, lub katalog z env dla testów).
+// Persistence: presets and settings as JSON files in the app data directory
+// (app.getPath('userData') in Electron, or an env-provided directory for tests).
 
 const fs = require('fs');
 const path = require('path');
@@ -58,7 +58,7 @@ class Store {
     this.writeJSON(this.settingsFile, s);
   }
 
-  /** Konfiguracja mapowania MIDI (Wariant B). Zwraca null jeśli brak. */
+  /** MIDI mapping configuration (Variant B). Returns null if absent. */
   getMapping() {
     try {
       return JSON.parse(fs.readFileSync(this.mappingFile, 'utf8'));

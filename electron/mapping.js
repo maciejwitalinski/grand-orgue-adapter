@@ -1,23 +1,24 @@
-// Silnik MAPowania i ROUTINGU (Wariant B: appka jako MIDI hub/translator).
+// Mapping & routing engine (Variant B: the app acts as a MIDI hub/translator).
 //
-// Zadania:
-//  1. Trzymanie konfiguracji mapowania (urządzenia -> dywizje, stop -> nuta),
-//     zapisywanej przez Store w mapping.json.
-//  2. ROUTING: nasłuchiwanie zdarzeń z MidiInputEngine i przekazywanie nut do
-//     GrandOrgue na właściwych kanałach (pedał/man I/man II + kanał stopów).
-//  3. Wykrywanie kolizji nut (stop vs zakresy klawiatur) + auto-przypisywanie
-//     stopom wolnych nut.
+// Responsibilities:
+//  1. Hold the mapping configuration (devices -> divisions, stop -> note),
+//     persisted by the Store in mapping.json.
+//  2. ROUTING: listen to events from MidiInputEngine and forward notes to
+//     GrandOrgue on the right channels (pedal / manual I / manual II + stops).
+//  3. Detect note collisions (stops vs keyboard ranges) and auto-assign free
+//     notes to stops.
 //
-// KONWENCJA KANAŁÓW (standard GrandOrgue, 0-based na drucie — tak liczy RtMidi):
-//   pedał = 0 (GO "channel 1"), man I = 1 (GO "ch 2"), man II = 2 (GO "ch 3"),
-//   stopy = 4 (GO "Stop-Changes ch 5").
+// CHANNEL CONVENTION (GrandOrgue standard, 0-based on the wire — how RtMidi counts):
+//   pedal = 0 (GO "channel 1"), manual I = 1 (GO "ch 2"), manual II = 2 (GO "ch 3"),
+//   stops = 4 (GO "Stop-Changes ch 5").
 //
-// WAŻNE (zerkowane w źródłach GO 3.x):
-//  - każdy manual sam odfiltruje nuty poza swoim zakresem (SetMidiNoteState),
-//    więc appka może forwardingować cały zakres — GO i tak weźmie tylko swoje;
-//  - GO NIE odpowiada na MIDI dopóki nie ma konfiguracji odbioru (kanał/zakres
-//   per manual + mapowanie stopów). Tę stronę konfiguruje osobno warstwa
-//   "go-config" (patrz plan) — ten silnik tylko wysyła na ustalonych kanałach.
+// IMPORTANT (verified in GO 3.x sources):
+//  - each manual filters out-of-range notes on its own (SetMidiNoteState),
+//    so the app can forward the whole range — GO will only take its own;
+//  - GO does NOT respond to MIDI until it has a receive configuration
+//    (channel/range per manual + stop mapping). That side is configured
+//    separately (see README, GrandOrgue setup) — this engine only sends on
+//    the configured channels.
 
 const DEFAULT_CHANNELS = {
   pedal: 0,    // GO: Pedal manual, channel 1
@@ -43,9 +44,9 @@ function defaultConfig() {
 class MappingEngine {
   /**
    * @param {import('./store').Store} store
-   * @param {import('./midi').MidiEngine} midi      wyjście do GrandOrgue
+   * @param {import('./midi').MidiEngine} midi      output to GrandOrgue
    * @param {import('./midi-input').MidiInputEngine} inputEngine
-   * @param {object} organ                          organ.json (lista stopów)
+   * @param {object} organ                          organ.json (stop list)
    */
   constructor(store, midi, inputEngine, organ) {
     this.store = store;
@@ -54,18 +55,18 @@ class MappingEngine {
     this.organ = organ;
     this.config = this.load();
     this.stats = { notesForwarded: 0, stopsSent: 0, errors: 0 };
-    // Podpinamy routing pod nasłuch wejść.
+    // Hook routing into the input listener.
     this.unsubscribe = this.input.subscribe((ev) => this.route(ev));
-    // Otwieramy porty z zapisanej konfiguracji (jeśli urządzenia są podpięte).
+    // Open the ports from the saved configuration (if the devices are attached).
     this.syncDesiredInputs();
   }
 
-  /** Utrzymuje zestaw otwartych portów zgodny z konfiguracją mapowania. */
+  /** Keeps the set of open ports in sync with the mapping configuration. */
   syncDesiredInputs() {
     this.input.setDesiredInputs(this.config.inputs.map((i) => i.name));
   }
 
-  // ---- Konfiguracja ----
+  // ---- Configuration ----
 
   load() {
     const saved = this.store.getMapping();
@@ -88,7 +89,7 @@ class MappingEngine {
     return this.config;
   }
 
-  /** Podmiana całej konfiguracji (z walidacją) + reset routingu. */
+  /** Replace the whole configuration (with validation) + reset routing. */
   setConfig(next) {
     const base = defaultConfig();
     const cfg = {
@@ -110,7 +111,7 @@ class MappingEngine {
     return this.config.enabled;
   }
 
-  /** Kanał efektywny dla wejścia: nadpisanie > konwencja dla roli. */
+  /** Effective channel for an input: override > convention for the role. */
   channelForInput(inputDef) {
     if (typeof inputDef.channel === 'number') return inputDef.channel | 0;
     const role = inputDef.role;
@@ -124,29 +125,29 @@ class MappingEngine {
     );
   }
 
-  // ---- Routing (WARIANT B: translator) ----
+  // ---- Routing (VARIANT B: translator) ----
 
-  /** Wywoływane na każdym zdarzeniu z MidiInputEngine. */
+  /** Called for every event from MidiInputEngine. */
   route(event) {
     if (!this.config.enabled) return;
     if (event.type !== 'noteon' && event.type !== 'noteoff') return;
 
     const inputDef = this.findInput(event.input);
-    if (!inputDef) return; // nieznane urządzenie — ignorujemy
+    if (!inputDef) return; // unknown device — ignore
 
-    // noteon z velocity 0 traktujemy jak noteoff.
+    // A noteon with velocity 0 is treated as a noteoff.
     const isOn = event.type === 'noteon' && (event.velocity ?? 0) > 0;
     const note = event.note;
     if (typeof note !== 'number') return;
 
-    // 1) Czy to nuta-stopa? (stop control z fizycznej klawiatury — opcjonalnie)
+    // 1) Is this a stop note? (stop control from a physical keyboard — optional)
     const stop = this.config.stops.find((s) => s.note === note);
     if (stop && inputDef.stopControl) {
       this.sendStop(stop.note, isOn);
       return;
     }
 
-    // 2) W przeciwnym razie — forwarding jako nuta dywizji.
+    // 2) Otherwise — forward as a division note.
     const channel = this.channelForInput(inputDef);
     const transpose = inputDef.transpose | 0;
     let outNote = note + transpose;
@@ -157,27 +158,27 @@ class MappingEngine {
       this.stats.notesForwarded++;
     } catch (err) {
       this.stats.errors++;
-      console.warn('[mapping] błąd forwardingu nuty:', err.message);
+      console.warn('[mapping] note forwarding error:', err.message);
     }
   }
 
-  /** Stop toggle z tableta (API) — wysyła na kanał stopów. */
+  /** Stop toggle from the tablet (API) — sends on the stops channel. */
   sendStop(note, on) {
     const channel = this.config.channels.stops | 0;
     try {
-      // Note-on velocity>0 = włącz, note-off (velocity 0) = wyłącz.
-      // GO drawstop w trybie "note on/off" reaguje na oba.
+      // Note-on velocity>0 = on, note-off (velocity 0) = off.
+      // GO drawstops in "note on/off" mode react to both.
       this.midi.sendNote(note, !!on, channel);
       this.stats.stopsSent++;
     } catch (err) {
       this.stats.errors++;
-      console.warn('[mapping] błąd wysyłania stopu:', err.message);
+      console.warn('[mapping] stop send error:', err.message);
     }
   }
 
-  // ---- Kolizje i auto-przypisywanie ----
+  // ---- Collisions and auto-assignment ----
 
-  /** Zakresy nut używane przez fizyczne klawiatury (z definicji wejść). */
+  /** Note ranges used by physical keyboards (from the input definitions). */
   keyboardRanges() {
     return this.config.inputs
       .filter((i) => typeof i.lowNote === 'number' && typeof i.highNote === 'number')
@@ -189,10 +190,10 @@ class MappingEngine {
   }
 
   /**
-   * Kolizje:
-   *  - twarde: dwa stopy na tej same nucie,
-   *  - miękkie: nuta-stopa w zakresie którejś klawiatury (ryzyko, gdyby
-   *    stopy i nuty trafiły na jeden kanał / włączono stopControl).
+   * Collisions:
+   *  - hard: two stops on the same note,
+   *  - soft: a stop note inside some keyboard's range (a risk if stops and
+   *    notes end up on the same channel / stopControl is enabled).
    */
   findCollisions() {
     const hard = [];
@@ -216,10 +217,10 @@ class MappingEngine {
   }
 
   /**
-   * Auto-przypisanie stopom wolnych nut.
-   *  - startuje od firstNote (domyślnie pierwsza wolna nuta >= 60),
-   *  - pomija nuty zajęte przez inne stopy ORAZ przez zakresy klawiatur,
-   *  - zwraca listę przypisań { stopKey, note } (zapisuje do config.stops).
+   * Auto-assign free notes to stops.
+   *  - starts at firstNote (default: first free note >= 60),
+   *  - skips notes taken by other stops AND by keyboard ranges,
+   *  - returns the assignment list { stopKey, note } (saved to config.stops).
    * @param {object} opts { firstNote?: number, respectKeyboard?: boolean }
    */
   autoAssignStops(opts = {}) {
@@ -235,24 +236,24 @@ class MappingEngine {
 
     const assignments = [];
     let note = firstNote;
-    // Stopy w kolejności z organ.json (klucze 83-103) — mapujemy po stopKey.
+    // Stops in organ.json order (keys 83-103) — mapped by stopKey.
     const allStops = this.organ.divisions.flatMap((d) =>
       d.stops.map((s) => ({ ...s, division: d.id }))
     );
 
-    // `used` startuje PUSTY — poprzednie mapowania stopów są nadpisywane, więc
-    // nie mogą blokować. Kolizje z zakresami klawiatur sprawdzamy osobno (ranges).
+    // `used` starts EMPTY — previous stop mappings are overwritten, so they
+    // must not block. Collisions with keyboard ranges are checked separately.
     const used = new Set();
 
     for (const stop of allStops) {
       while (note <= 127 && !isFree(note)) note++;
-      if (note > 127) break; // brak wolnych nut
+      if (note > 127) break; // no free notes left
       assignments.push({ stopKey: stop.key, note, label: stop.name, division: stop.division });
       used.add(note);
       note++;
     }
 
-    // Zapisujemy (nadpisujemy istniejące mapowanie stopów).
+    // Save (overwrite the existing stop mapping).
     this.config.stops = assignments;
     this.save();
     return { assignments, unassigned: allStops.length - assignments.length };

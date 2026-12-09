@@ -1,15 +1,15 @@
-// Silnik NASŁUCHU MIDI: nasłuchuje fizycznych kontrolerów (Clavinova, klawiatura
-// nożna) i emituje zdarzenia nut/CC do warstwy mapowania (mapping.js).
+// MIDI input engine: listens to physical controllers (Clavinova, pedal
+// keyboard) and emits note/CC events to the mapping layer (mapping.js).
 //
-// Różnica wobec midi.js (wyjście do GrandOrgue):
-//  - tu OTWIERAMY WEJŚCIA portów i nasłuchujemy,
-//  - tryb "learn" przechwytuje nuty do bufora (do UI mapowania — jak
-//    "Listen for event" w GrandOrgue),
-//  - listę wejść odświeżamy rzadko (getInputs() nie wycieka — zweryfikowane),
-//    a obiekty Input są PONIWIE UŻYWANE (zamykane tylko przy przełączeniu/dispose),
-//    żeby nie zatykać ALSA sequencera.
+// Differences vs midi.js (output to GrandOrgue):
+//  - here we OPEN input ports and listen,
+//  - the "learn" mode captures notes into a buffer (for the mapping UI — like
+//    "Listen for event" in GrandOrgue),
+//  - the input list is refreshed rarely (getInputs() does not leak — verified),
+//    and Input objects are REUSED (closed only on toggle/dispose), so we don't
+//    clog the ALSA sequencer.
 //
-// Gdy easymidi jest niedostępny — tryb demo (API odpowiada, nic nie nasłuchuje).
+// When easymidi is unavailable — demo mode (the API responds, nothing listens).
 
 const fs = require('fs');
 
@@ -17,20 +17,21 @@ let easymidi = null;
 try {
   easymidi = require('easymidi');
 } catch (err) {
-  console.warn('[midi-input] easymidi niedostępny, tryb demo:', err.message);
+  console.warn('[midi-input] easymidi unavailable, demo mode:', err.message);
 }
 
 /**
- * Sygnatura SPRZĘTU MIDI bez wycieku: lista kart ALSA z MIDI (/proc/asound).
+ * Leak-free MIDI hardware signature: list of ALSA cards with MIDI (/proc/asound).
  *
- * DLACZEGO: `easymidi.getInputs()` tworzy obiekt `@julusian/midi`, który otwiera
- * /dev/snd/seq; `closePort()` NIE zamyka tego fd (zwalnia dopiero GC), więc każde
- * wywołanie w pętli pollingu wycieka klienta sekwencera. Przy 68 klientach
- * sekwencer ALSA zwraca "Cannot allocate memory" i MIDI przestaje działać.
+ * WHY: `easymidi.getInputs()` creates a `@julusian/midi` object that opens
+ * /dev/snd/seq; `closePort()` does NOT close that fd (only GC does), so every
+ * call in a polling loop leaks a sequencer client. At 68 clients the ALSA
+ * sequencer returns "Cannot allocate memory" and MIDI stops working.
  *
- * Ta funkcja czyta tylko /proc (nie otwiera /dev/snd/seq) — jest w 100% bezwyciekowa.
- * Zmienia się wyłącznie gdy fizycznie podłączamy/odłączamy interfejsy USB MIDI.
- * Dzięki temu enumerację easymidi wywołujemy tylko przy REALNEJ zmianie sprzętu.
+ * This function only reads /proc (does not open /dev/snd/seq) — it is 100%
+ * leak-free. It changes only when USB MIDI interfaces are physically
+ * connected/disconnected. Thanks to this, the easymidi enumeration runs only
+ * on a REAL hardware change.
  */
 function hardwareSignature() {
   const cards = [];
@@ -42,46 +43,46 @@ function hardwareSignature() {
           if (/^midi\d+$/.test(sub)) cards.push(entry + '/' + sub);
         }
       } catch (_) {
-        /* karta zniknęła w trakcie — pomiń */
+        /* card disappeared meanwhile — skip */
       }
     }
   } catch (_) {
-    /* /proc/asound niedostępny */
+    /* /proc/asound unavailable */
   }
   return cards.sort().join(',');
 }
 
-// Porty wirtualne/programowe, które NIE są fizycznymi kontrolerami —
-// pomijamy je przy enumeracji wejść dla mapowania.
+// Virtual/software ports that are NOT physical controllers —
+// skipped when enumerating inputs for mapping.
 const VIRTUAL_PORT_RE = /grandorgue|rtmidi|midi through/i;
 
-// Audyt listy wejść — rzadko (getInputs() nie wycieka klientów seq,
-// ale nie ma sensu odświeżać co 5 s; 15 s wystarczy na hot-plug).
+// Input list audit — rare (getInputs() does not leak seq clients,
+// but there is no point refreshing every 5 s; 15 s is enough for hot-plug).
 const POLL_INTERVAL_MS = 15000;
 
 class MidiInputEngine {
   constructor() {
     /** @type {string[]} */
     this.inputs = [];
-    /** @type {Map<string, import('easymidi').Input>} nazwa portu -> otwarty Input */
+    /** @type {Map<string, import('easymidi').Input>} port name -> open Input */
     this.opened = new Map();
-    /** @type {Set<Function>} callbacki zdarzeń (event) => void */
+    /** @type {Set<Function>} event callbacks (event) => void */
     this.listeners = new Set();
     /**
-     * Porty, które MAMY być otwarte (z konfiguracji mapowania). refresh()
-     * otwiera je, gdy tylko pojawią się na liście (hot-plug), i zamyka,
-     * gdy znikną. Dzięki temu podłączenie Clavinova "po prostu działa".
+     * Ports that SHOULD be open (from the mapping configuration). refresh()
+     * opens them as soon as they show up in the list (hot-plug), and closes
+     * them when they disappear. This way plugging in the Clavinova "just works".
      * @type {Set<string>}
      */
     this.desired = new Set();
     /**
-     * Tryb learn: { input: string, events: Array, startedAt: number } | null
+     * Learn mode: { input: string, events: Array, startedAt: number } | null
      * events: { note, velocity, channel, type, at }
      */
     this.learn = null;
-    this.loadError = easymidi ? null : 'easymidi niezainstalowany/niezbudowany';
+    this.loadError = easymidi ? null : 'easymidi not installed/built';
     this.pollTimer = null;
-    /** Sygnatura sprzętu MIDI z ostatniej enumeracji (do wykrywania hot-plug bez wycieku). */
+    /** MIDI hardware signature from the last enumeration (leak-free hot-plug detection). */
     this._hwSig = null;
     this.init();
   }
@@ -97,22 +98,22 @@ class MidiInputEngine {
     }
   }
 
-  /** Lista wejść bez portów wirtualnych (GrandOrgue/RtMidi/Midi Through). */
+  /** Input list without virtual ports (GrandOrgue/RtMidi/Midi Through). */
   enumerate() {
     const all = easymidi.getInputs();
     return all.filter((name) => !VIRTUAL_PORT_RE.test(name));
   }
 
-  /** Hot-plug: reenumeracja urządzeń; zamyka porty, które zniknęły, i OTWIRA
-   *  te z zestawu `desired`, które pojawiły się na liście (auto-reconnect).
+  /** Hot-plug: re-enumerate devices; close ports that disappeared, and OPEN
+   *  the ones from the `desired` set that showed up in the list (auto-reconnect).
    *
-   *  BEZWYCIEKOWE: najpierw sprawdzamy sygnaturę sprzętu przez /proc (nie tworzy
-   *  klientów seq). Enumerację easymidi (która WYCIEKA fd) wywołujemy tylko, gdy
-   *  sprzęt się realnie zmieniął — nie co 15 s. */
+   *  LEAK-FREE: first check the hardware signature via /proc (creates no
+   *  seq clients). The easymidi enumeration (which LEAKS fds) is only called
+   *  when the hardware really changed — not every 15 s. */
   refresh() {
     if (!easymidi) return;
     const sig = hardwareSignature();
-    if (sig === this._hwSig) return; // brak zmiany sprzętu — nie enumeruj, nie wyciekaj
+    if (sig === this._hwSig) return; // no hardware change — don't enumerate, don't leak
     this._hwSig = sig;
     let inputs;
     try {
@@ -124,24 +125,25 @@ class MidiInputEngine {
     this.inputs = inputs;
     if (!changed) return;
 
-    // Zamykamy porty, które zniknęły z listy.
+    // Close ports that disappeared from the list.
     for (const [name, input] of Array.from(this.opened)) {
       if (!inputs.includes(name)) {
-        console.log('[midi-input] port zniknął, zamykam:', name);
+        console.log('[midi-input] port gone, closing:', name);
         this.closePort(name);
       }
     }
-    // Otwieramy porty z `desired`, które są już dostępne (hot-plug reconnect).
+    // Open ports from `desired` that are now available (hot-plug reconnect).
     for (const name of this.desired) {
       if (inputs.includes(name) && !this.opened.has(name)) {
-        console.log('[midi-input] port dostępny (hot-plug), otwieram:', name);
+        console.log('[midi-input] port available (hot-plug), opening:', name);
         this.open(name);
       }
     }
   }
 
-  /** Ustawia zestaw portów, które mają być otwarte (z konfiguracji mapowania).
-   *  Natychmiast otwiera te dostępne; resztę otworzy refresh() gdy się pojawią. */
+  /** Sets the set of ports that should be open (from the mapping configuration).
+   *  Opens the available ones immediately; the rest will be opened by refresh()
+   *  when they show up. */
   setDesiredInputs(names) {
     this.desired = new Set(names || []);
     for (const name of this.desired) {
@@ -149,18 +151,18 @@ class MidiInputEngine {
     }
   }
 
-  /** Czy port jest currently otwarty. */
+  /** Whether a port is currently open. */
   isOpen(name) {
     return this.opened.has(name);
   }
 
-  /** Otwiera port i zaczyna nasłuchiwać. Zwraca true jeśli OK. */
+  /** Opens a port and starts listening. Returns true on success. */
   open(name) {
     if (!easymidi) return false;
     if (this.opened.has(name)) return true;
     try {
       const input = new easymidi.Input(name);
-      // Przepinamy zdarzenia easymidi na nasze eventy + learn.
+      // Wire easymidi events to our events + learn.
       input.on('noteon', (msg) => this.handle('noteon', name, msg));
       input.on('noteoff', (msg) => this.handle('noteoff', name, msg));
       input.on('cc', (msg) => this.handle('cc', name, msg));
@@ -168,15 +170,15 @@ class MidiInputEngine {
       input.on('pitchbend', (msg) => this.handle('pitchbend', name, msg));
       input.on('aftertouch', (msg) => this.handle('aftertouch', name, msg));
       this.opened.set(name, input);
-      console.log('[midi-input] nasłuchuję na:', name);
+      console.log('[midi-input] listening on:', name);
       return true;
     } catch (err) {
-      console.warn('[midi-input] nie udało się otworzyć', name, '-', err.message);
+      console.warn('[midi-input] failed to open', name, '-', err.message);
       return false;
     }
   }
 
-  /** Zamyka pojedynczy port (zwalnia klienta sequencera). */
+  /** Closes a single port (releases the sequencer client). */
   closePort(name) {
     const input = this.opened.get(name);
     if (!input) return;
@@ -186,16 +188,16 @@ class MidiInputEngine {
       /* ignore */
     }
     this.opened.delete(name);
-    // Jeśli to learn-owany port — zatrzymaj learn.
+    // If this is the learning port — stop learning.
     if (this.learn && this.learn.input === name) this.stopLearn();
   }
 
-  /** Zamyka wszystkie otwarte porty. */
+  /** Closes all open ports. */
   closeAll() {
     for (const name of Array.from(this.opened.keys())) this.closePort(name);
   }
 
-  /** Subskrypcja zdarzeń: fn(event), event = { input, type, note, velocity, channel, ... } */
+  /** Event subscription: fn(event), event = { input, type, note, velocity, channel, ... } */
   subscribe(fn) {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -216,13 +218,13 @@ class MidiInputEngine {
     }
     if (type === 'program') event.number = msg.number;
 
-    // Tryb learn: zapisuj tylko nuty (noteon z velocity>0 / noteoff).
+    // Learn mode: only capture notes (noteon with velocity>0 / noteoff).
     if (
       this.learn &&
       this.learn.input === inputName &&
       (type === 'noteon' || type === 'noteoff')
     ) {
-      // noteon z velocity 0 traktujemy jak noteoff.
+      // A noteon with velocity 0 is treated as a noteoff.
       const isOn = type === 'noteon' && msg.velocity > 0;
       this.learn.events.push({
         note: msg.note,
@@ -231,7 +233,7 @@ class MidiInputEngine {
         on: isOn,
         at: event.at,
       });
-      // Ogranicz bufor, żeby nie rósł w nieskończoność.
+      // Cap the buffer so it doesn't grow unbounded.
       if (this.learn.events.length > 2000) this.learn.events.splice(0, 500);
     }
 
@@ -239,18 +241,18 @@ class MidiInputEngine {
       try {
         fn(event);
       } catch (err) {
-        console.warn('[midi-input] błąd listenera:', err.message);
+        console.warn('[midi-input] listener error:', err.message);
       }
     }
   }
 
-  // ---- Tryb learn (wykrywanie nut z urządzenia) ----
+  // ---- Learn mode (detecting notes from a device) ----
 
-  /** Rozpoczyna learn na danym wejściu (otwiera je jeśli trzeba, czyści bufor). */
+  /** Starts learning on a given input (opens it if needed, clears the buffer). */
   startLearn(inputName) {
-    if (!this.open(inputName)) return { ok: false, error: 'nie udało się otworzyć portu' };
+    if (!this.open(inputName)) return { ok: false, error: 'failed to open port' };
     this.learn = { input: inputName, events: [], startedAt: Date.now() };
-    console.log('[midi-input] learn started na', inputName);
+    console.log('[midi-input] learn started on', inputName);
     return { ok: true };
   }
 
@@ -258,11 +260,11 @@ class MidiInputEngine {
     if (!this.learn) return { ok: true };
     const result = { ok: true, input: this.learn.input, events: this.learn.events };
     this.learn = null;
-    console.log('[midi-input] learn stopped, zebrano', result.events.length, 'zdarzeń');
+    console.log('[midi-input] learn stopped, collected', result.events.length, 'events');
     return result;
   }
 
-  /** Podgląd zebranych zdarzeń learn (bez zatrzymywania). */
+  /** Preview of the collected learn events (without stopping). */
   getLearnEvents() {
     return this.learn ? this.learn.events.slice() : [];
   }
@@ -271,7 +273,7 @@ class MidiInputEngine {
     if (this.learn) this.learn.events = [];
   }
 
-  // ---- Cykl życia ----
+  // ---- Lifecycle ----
 
   startPolling(intervalMs = POLL_INTERVAL_MS) {
     if (this.pollTimer || !easymidi) return;
@@ -279,8 +281,8 @@ class MidiInputEngine {
   }
 
   status() {
-    // Bezwyciekowe odświeżenie: refresh() enumeruje easymidi TYLKO przy zmianie
-    // sprzętu (sygnatura /proc), więc wywołanie z API nie wycieka.
+    // Leak-free refresh: refresh() enumerates easymidi ONLY on hardware change
+    // (/proc signature), so calling it from the API does not leak.
     this.refresh();
     return {
       available: !!easymidi,

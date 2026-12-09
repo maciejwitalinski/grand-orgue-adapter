@@ -1,12 +1,12 @@
-// Test: czy easymidi.Input wychwytuje nuty z portów USB MIDI (pod Electronem).
-// Użycie: electron scripts/midi-input-test.js
-// Naciskaj klawisze na Clavinova / klawiaturze nożnej — powinieneś widzieć log.
+// Test: whether easymidi.Input captures notes from USB MIDI ports (under Electron).
+// Usage: electron scripts/midi-input-test.js
+// Press keys on the Clavinova / pedal keyboard — you should see log output.
 
 let easymidi = null;
 try {
   easymidi = require('easymidi');
 } catch (err) {
-  console.error('[test] easymidi niedostępny:', err.message);
+  console.error('[test] easymidi unavailable:', err.message);
   process.exit(1);
 }
 
@@ -14,40 +14,40 @@ let inputs;
 try {
   inputs = easymidi.getInputs();
 } catch (err) {
-  console.error('[test] getInputs błąd:', err.message);
+  console.error('[test] getInputs error:', err.message);
   process.exit(1);
 }
 
-console.log('[test] dostępne wejścia MIDI:');
+console.log('[test] available MIDI inputs:');
 inputs.forEach((n, i) => console.log(`  [${i}] ${n}`));
 
-// Otwórz wszystkie wejścia i nasłuchuj nut.
+// Open all inputs and listen for notes.
 const opened = [];
 for (const name of inputs) {
-  // Pomijamy porty GrandOrgue (to wyjścia GO, nie chcemy slofu).
+  // Skip GrandOrgue ports (those are GO outputs, we don't want noise).
   if (/grandorgue/i.test(name)) continue;
   try {
     const input = new easymidi.Input(name);
     input.on('noteon', (msg) => {
       if (msg.velocity > 0) {
-        console.log(`[NUTA ON ] ${name}  note=${msg.note} vel=${msg.velocity} ch=${msg.channel}`);
+        console.log(`[NOTE ON ] ${name}  note=${msg.note} vel=${msg.velocity} ch=${msg.channel}`);
       } else {
-        console.log(`[nuta off] ${name}  note=${msg.note} ch=${msg.channel}`);
+        console.log(`[note off] ${name}  note=${msg.note} ch=${msg.channel}`);
       }
     });
     input.on('noteoff', (msg) => {
-      console.log(`[NUTA OFF] ${name}  note=${msg.note} ch=${msg.channel}`);
+      console.log(`[NOTE OFF] ${name}  note=${msg.note} ch=${msg.channel}`);
     });
     opened.push(name);
   } catch (err) {
-    console.warn(`[test] nie udało się otworzyć ${name}: ${err.message}`);
+    console.warn(`[test] failed to open ${name}: ${err.message}`);
   }
 }
 
-console.log(`\n[test] nasłuchuję na ${opened.length} wejściach. Naciskaj klawisze (Ctrl+C aby wyjść).\n`);
-console.log('[test] oczekiwanie na nuty... (120s)');
+console.log(`\n[test] listening on ${opened.length} inputs. Press keys (Ctrl+C to quit).\n`);
+console.log('[test] waiting for notes... (120s)');
 
 setTimeout(() => {
-  console.log('\n[test] koniec — zamykam.');
+  console.log('\n[test] done — closing.');
   process.exit(0);
 }, 120000);

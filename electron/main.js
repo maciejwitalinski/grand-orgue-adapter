@@ -1,5 +1,5 @@
-// Electron main: uruchamia serwer (UI + API + MIDI) i pokazuje okienko-serwer
-// z adres URL + kod QR. Na tablecie otwierasz ten URL w Chrome.
+// Electron main: starts the server (UI + API + MIDI) and shows a server card
+// window with the URL + QR code. On a tablet you just open that URL in Chrome.
 
 const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
@@ -15,6 +15,10 @@ const organ = require('./organ.json');
 
 const BASE_PORT = parseInt(process.env.PORT || '3000', 10);
 const DEV_URL = process.env.GRAND_ORGUE_DEV_URL || null;
+
+// Window titles follow the system locale (Polish or English).
+const IS_PL = app.getLocale().toLowerCase().startsWith('pl');
+const TITLE_SERVER = IS_PL ? 'Grand Orgue — serwer' : 'Grand Orgue — server';
 
 let win = null;
 let midi = null;
@@ -36,7 +40,7 @@ async function openServerCard(url) {
   win = new BrowserWindow({
     width: 620,
     height: 640,
-    title: 'Grand Orgue — serwer',
+    title: TITLE_SERVER,
     backgroundColor: '#0b0d10',
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });
@@ -66,10 +70,10 @@ function startServer(port, triesLeft, { store, midi: engine, midiInput: inEngine
 
   srv.on('error', (err) => {
     if (err.code === 'EADDRINUSE' && triesLeft > 0) {
-      console.warn(`[server] port ${port} zajęty, próbuję ${port + 1}...`);
+      console.warn(`[server] port ${port} busy, trying ${port + 1}...`);
       startServer(port + 1, triesLeft - 1, { store, midi: engine, midiInput: inEngine, mapping: mapEngine });
     } else {
-      console.error('[server] błąd:', err.message);
+      console.error('[server] error:', err.message);
       app.quit();
     }
   });
@@ -79,11 +83,11 @@ function startServer(port, triesLeft, { store, midi: engine, midiInput: inEngine
     const ips = lanAddresses();
     const host = ips[0] || 'localhost';
     const url = `http://${host}:${actualPort}`;
-    console.log(`[server] Grand Orgue serwuje pod ${url}`);
+    console.log(`[server] Grand Orgue serving at ${url}`);
     for (const ip of ips.slice(1)) console.log(`[server] alternative: http://${ip}:${actualPort}`);
 
     if (DEV_URL) {
-      // tryb dev: okienko ładuje żywe UI z Vite (HMR), serwer API działa obok
+      // dev mode: the window loads the live Vite UI (HMR), the API server runs alongside
       win = new BrowserWindow({
         width: 1280,
         height: 860,
@@ -117,9 +121,9 @@ if (!gotLock) {
   app.whenReady().then(() => {
     const store = new Store(process.env.GRAND_ORGUE_DATA_DIR || app.getPath('userData'));
     const engine = new MidiEngine(store);
-    engine.startPolling(); // hot-plug: auto-przełączanie na GrandOrgue gdy pojawi się/zniknie
+    engine.startPolling(); // hot-plug: auto-switch to GrandOrgue when it appears/disappears
 
-    // Nasłuch fizycznych klawiatur + routing mapowania (Wariant B).
+    // Physical keyboard listening + mapping routing (Variant B).
     const inEngine = new MidiInputEngine();
     inEngine.startPolling();
     const mapEngine = new MappingEngine(store, engine, inEngine, organ);

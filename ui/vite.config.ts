@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
-// W dev mode Vite proxy'uje /api na serwer Electrona (port 3000),
-// więc UI woła względne ścieżki i działa tak samo w dev i na produkcji.
+// In dev mode Vite proxies /api to the Electron server (port 3000),
+// so the UI calls relative paths and behaves the same in dev and production.
 export default defineConfig({
   plugins: [vue()],
   server: {

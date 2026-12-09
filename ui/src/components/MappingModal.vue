@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { api } from '../lib/api';
+import { t } from '../lib/i18n';
 import type {
   DivisionRole,
   LearnEvent,
@@ -11,11 +12,11 @@ import type {
 
 defineEmits<{ (e: 'close'): void }>();
 
-const ROLE_LABELS: Record<DivisionRole, string> = {
-  pedal: 'Pedał',
-  manualI: 'Manuał I',
-  manualII: 'Manuał II',
-};
+const ROLE_LABELS = computed<Record<DivisionRole, string>>(() => ({
+  pedal: t('mapping.rolePedal'),
+  manualI: t('mapping.roleManualI'),
+  manualII: t('mapping.roleManualII'),
+}));
 
 const mapping = ref<MappingStatus | null>(null);
 const inputs = ref<MidiInputStatus | null>(null);
@@ -34,12 +35,12 @@ const respectKeyboard = ref(true);
 let learnTimer: ReturnType<typeof setInterval> | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-const CHANNEL_LABELS: Array<{ key: 'pedal' | 'manualI' | 'manualII' | 'stops'; label: string }> = [
-  { key: 'pedal', label: 'Pedał' },
-  { key: 'manualI', label: 'Manuał I' },
-  { key: 'manualII', label: 'Manuał II' },
-  { key: 'stops', label: 'Stopy (Stop-Changes)' },
-];
+const CHANNEL_LABELS = computed<Array<{ key: 'pedal' | 'manualI' | 'manualII' | 'stops'; label: string }>>(() => [
+  { key: 'pedal', label: t('mapping.chPedal') },
+  { key: 'manualI', label: t('mapping.chManualI') },
+  { key: 'manualII', label: t('mapping.chManualII') },
+  { key: 'stops', label: t('mapping.chStops') },
+]);
 
 const learnRange = computed(() => {
   const notes = learnEvents.value.filter((e) => e.on).map((e) => e.note);
@@ -48,7 +49,7 @@ const learnRange = computed(() => {
 });
 
 const collisions = computed(() => {
-  // Liczone lokalnie dla natychmiastowej informacji (ta sama logika co backend).
+  // Computed locally for instant feedback (same logic as the backend).
   const hard: Array<{ note: number; stops: string[] }> = [];
   const soft: Array<{ note: number; stop: string; range: string }> = [];
   if (!mapping.value) return { hard, soft };
@@ -113,13 +114,13 @@ async function toggleInputPort(name: string) {
 async function startLearn(name: string) {
   const res = await api.startLearn(name);
   if (!res.ok) {
-    loadError.value = res.error || 'Nie udało się uruchomić nasłuchu';
+    loadError.value = res.error || t('mapping.learnFailed');
     return;
   }
   learnInput.value = name;
   learnEvents.value = [];
   newLabel.value = '';
-  // Polling podglądu zdarzeń w trakcie learn.
+  // Poll the event preview while learning.
   learnTimer = setInterval(async () => {
     try {
       const l = await api.getLearn();
@@ -164,7 +165,7 @@ async function addInputFromLearn() {
   };
   mapping.value.inputs.push(input);
   scheduleSave();
-  // Otwórz port od razu (routing zacznie działać).
+  // Open the port right away (routing starts working).
   try {
     const res = await api.openMidiInput(input.name);
     inputs.value = res.status;
@@ -201,29 +202,28 @@ onUnmounted(() => {
   <div class="overlay" @click.self="$emit('close')">
     <div class="modal">
       <div class="head">
-        <h2>Mapowanie MIDI</h2>
+        <h2>{{ t('mapping.title') }}</h2>
         <button class="close" @click="$emit('close')">×</button>
       </div>
 
       <div v-if="loadError" class="error">{{ loadError }}</div>
-      <div v-else-if="!mapping" class="loading">Ładowanie…</div>
+      <div v-else-if="!mapping" class="loading">{{ t('mapping.loading') }}</div>
 
       <div v-else class="content">
         <!-- ROUTING -->
         <section class="sec">
           <div class="sec-head">
-            <h3>Routing</h3>
+            <h3>{{ t('mapping.routing') }}</h3>
             <button
               class="toggle"
               :class="{ on: mapping.enabled }"
               @click="toggleEnabled"
             >
-              {{ mapping.enabled ? 'WŁĄCZONY' : 'WYŁĄCZONY' }}
+              {{ mapping.enabled ? t('mapping.enabled') : t('mapping.disabled') }}
             </button>
           </div>
           <p class="hint">
-            Appka nasłuchuje klawiatur i przekazuje nuty do GrandOrgue na kanałach dywizji.
-            GrandOrgue musi mieć skonfigurowane odbiory MIDI na tych kanałach.
+            {{ t('mapping.routingHint') }}
           </p>
           <div class="channels">
             <div v-for="c in CHANNEL_LABELS" :key="c.key" class="chan">
@@ -238,50 +238,48 @@ onUnmounted(() => {
             </div>
           </div>
           <p class="stats">
-            Przekazane nuty: {{ mapping.stats.notesForwarded }} ·
-            Stopy: {{ mapping.stats.stopsSent }} ·
-            Błędy: {{ mapping.stats.errors }}
+            {{ t('mapping.stats', { notes: mapping.stats.notesForwarded, stops: mapping.stats.stopsSent, errors: mapping.stats.errors }) }}
           </p>
         </section>
 
-        <!-- WEJŚCIA MIDI + LEARN -->
+        <!-- MIDI INPUTS + LEARN -->
         <section class="sec">
-          <h3>Wejścia MIDI (klawiatury)</h3>
+          <h3>{{ t('mapping.inputsTitle') }}</h3>
           <div v-if="!inputs || !inputs.inputs.length" class="empty">
-            Brak wykrytych wejść MIDI. Podłącz klawiatury i odśwież.
+            {{ t('mapping.noInputs') }}
           </div>
           <div v-for="name in inputs?.inputs || []" :key="name" class="input-row">
             <div class="input-info">
               <span class="input-name">{{ name }}</span>
-              <span v-if="inputs?.opened.includes(name)" class="badge open">otwarte</span>
+              <span v-if="inputs?.opened.includes(name)" class="badge open">{{ t('mapping.badgeOpen') }}</span>
             </div>
             <div class="input-actions">
               <button class="btn sm" @click="toggleInputPort(name)">
-                {{ inputs?.opened.includes(name) ? 'Zamknij' : 'Otwórz' }}
+                {{ inputs?.opened.includes(name) ? t('mapping.close') : t('mapping.open') }}
               </button>
               <button
                 v-if="learnInput !== name"
                 class="btn sm gold"
                 @click="startLearn(name)"
               >
-                Ucz się
+                {{ t('mapping.learn') }}
               </button>
             </div>
           </div>
 
-          <!-- Panel learn -->
+          <!-- Learn panel -->
           <div v-if="learnInput" class="learn-panel">
             <div class="learn-head">
               <span class="pulse"></span>
-              Nagraj nuty na: <strong>{{ learnInput }}</strong>
-              <span class="count">{{ learnEvents.length }} zdarzeń</span>
+              {{ t('mapping.learnRecordOn') }} <strong>{{ learnInput }}</strong>
+              <span class="count">{{ t('mapping.learnEvents', { count: learnEvents.length }) }}</span>
             </div>
             <div v-if="learnRange" class="learn-range">
-              Zakres: {{ learnRange.min }}–{{ learnRange.max }} ({{ learnRange.count }} unikalnych)
+              {{ t('mapping.learnRange', { min: learnRange.min, max: learnRange.max, count: learnRange.count }) }}
             </div>
-            <div v-else class="learn-range muted">Czekam na nuty…</div>
+            <div v-else class="learn-range muted">{{ t('mapping.learnWaiting') }}</div>
             <div class="learn-form">
-              <input v-model="newLabel" placeholder="Nazwa (np. Clavinova)" class="inp" />
+              <input v-model="newLabel" :placeholder="t('mapping.learnNamePlaceholder')" class="inp" />
               <select v-model="newRole" class="inp">
                 <option v-for="(label, role) in ROLE_LABELS" :key="role" :value="role">
                   {{ label }}
@@ -289,19 +287,19 @@ onUnmounted(() => {
               </select>
             </div>
             <div class="learn-actions">
-              <button class="btn" @click="stopLearn">Anuluj</button>
+              <button class="btn" @click="stopLearn">{{ t('mapping.cancel') }}</button>
               <button class="btn gold" :disabled="!learnRange" @click="addInputFromLearn">
-                Dodaj do mapowania
+                {{ t('mapping.addToMapping') }}
               </button>
             </div>
           </div>
         </section>
 
-        <!-- MAPowanie klawiatur -->
+        <!-- KEYBOARD MAPPING -->
         <section class="sec">
-          <h3>Mapowanie klawiatur</h3>
+          <h3>{{ t('mapping.keyboardMapping') }}</h3>
           <div v-if="!mapping.inputs.length" class="empty">
-            Brak zmapowanych wejść. Użyj „Ucz się”, żeby dodać klawiaturę.
+            {{ t('mapping.noMappedInputs') }}
           </div>
           <div v-for="input in mapping.inputs" :key="input.id" class="map-row">
             <div class="map-line">
@@ -309,55 +307,55 @@ onUnmounted(() => {
               <select :value="input.role" class="inp" @change="input.role = ($event.target as HTMLSelectElement).value as DivisionRole; scheduleSave()">
                 <option v-for="(label, role) in ROLE_LABELS" :key="role" :value="role">{{ label }}</option>
               </select>
-              <button class="btn sm danger" @click="removeInput(input.id)">Usuń</button>
+              <button class="btn sm danger" @click="removeInput(input.id)">{{ t('mapping.remove') }}</button>
             </div>
             <div class="map-line subtle">
-              <label>transpose
+              <label>{{ t('mapping.transpose') }}
                 <input type="number" min="-24" max="24" :value="input.transpose" @change="input.transpose = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
               </label>
-              <label>od
+              <label>{{ t('mapping.from') }}
                 <input type="number" min="0" max="127" :value="input.lowNote" @change="input.lowNote = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
               </label>
-              <label>do
+              <label>{{ t('mapping.to') }}
                 <input type="number" min="0" max="127" :value="input.highNote" @change="input.highNote = Number(($event.target as HTMLInputElement).value); scheduleSave()" />
               </label>
               <label class="chk">
                 <input type="checkbox" :checked="input.stopControl" @change="input.stopControl = ($event.target as HTMLInputElement).checked; scheduleSave()" />
-                stopy
+                {{ t('mapping.stops') }}
               </label>
             </div>
           </div>
         </section>
 
-        <!-- MAPowanie stopów -->
+        <!-- STOP MAPPING -->
         <section class="sec">
           <div class="sec-head">
-            <h3>Mapowanie stopów</h3>
+            <h3>{{ t('mapping.stopMapping') }}</h3>
             <div class="autoassign">
-              <label>od nuty
+              <label>{{ t('mapping.fromNote') }}
                 <input type="number" min="0" max="127" v-model.number="firstNote" />
               </label>
               <label class="chk">
                 <input type="checkbox" v-model="respectKeyboard" />
-                unikaj zakresów klawiatur
+                {{ t('mapping.avoidKeyboardRanges') }}
               </label>
-              <button class="btn gold sm" @click="autoAssign">Auto-przypisz</button>
+              <button class="btn gold sm" @click="autoAssign">{{ t('mapping.autoAssign') }}</button>
             </div>
           </div>
 
           <div v-if="collisions.hard.length" class="warn hard">
-            ⚠ Kolizje twarde (dwa stopy na tej same nucie):
+            ⚠ {{ t('mapping.hardCollisions') }}
             <span v-for="c in collisions.hard" :key="'h' + c.note">
-              nuta {{ c.note }}: {{ c.stops.join(' / ') }}
+              {{ t('mapping.noteLabel', { note: c.note }) }}: {{ c.stops.join(' / ') }}
             </span>
           </div>
           <div v-if="collisions.soft.length" class="warn soft">
-            ⚠ Nuty stopów w zakresach klawiatur (ryzyko przy wspólnym kanale):
+            ⚠ {{ t('mapping.softCollisions') }}
             {{ collisions.soft.map((c) => c.note).join(', ') }}
           </div>
 
           <div v-if="!mapping.stops.length" class="empty">
-            Brak mapowania stopów. Kliknij „Auto-przypisz”.
+            {{ t('mapping.noStopMapping') }}
           </div>
           <div v-else class="stops-grid">
             <div v-for="s in mapping.stops" :key="s.stopKey" class="stop-map">

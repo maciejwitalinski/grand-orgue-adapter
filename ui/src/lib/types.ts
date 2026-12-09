@@ -42,7 +42,7 @@ export interface Health {
   midi: MidiStatus;
 }
 
-// ---- Mapowanie MIDI (Wariant B: appka jako hub/translator) ----
+// ---- MIDI mapping (Variant B: the app acts as a MIDI hub/translator) ----
 
 export interface MidiInputStatus {
   available: boolean;
@@ -57,14 +57,14 @@ export type DivisionRole = 'pedal' | 'manualI' | 'manualII';
 
 export interface MappingInput {
   id: string;
-  name: string; // nazwa portu MIDI
-  label: string; // przyjazna nazwa (np. "Clavinova")
+  name: string; // MIDI port name
+  label: string; // friendly name (e.g. "Clavinova")
   role: DivisionRole;
-  channel?: number; // nadpisanie kanału (domyślnie z channels[role])
+  channel?: number; // channel override (defaults to channels[role])
   transpose: number;
   lowNote: number;
   highNote: number;
-  stopControl?: boolean; // czy nuty z tego wejścia mogą przełączać stopy
+  stopControl?: boolean; // whether notes from this input may toggle stops
 }
 
 export interface MappingStop {

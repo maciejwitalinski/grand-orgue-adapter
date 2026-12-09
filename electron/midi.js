@@ -1,11 +1,12 @@
-// Silnik MIDI: wysyła note-on/note-off do wirtualnego portu GrandOrgue (easymidi).
+// MIDI engine: sends note-on/note-off to GrandOrgue's virtual port (easymidi).
 //
-// Automatyczne wykrywanie (hot-plug): co kilka sekund reenumerujemy urządzenia
-// MIDI i sami przełączamy się na właściwe, gdy GrandOrgue (lub interfejs USB)
-// pojawi się albo zniknie — bez restartu aplikacji.
+// Automatic detection (hot-plug): every few seconds the MIDI devices are
+// re-enumerated and we switch to the right one ourselves when GrandOrgue (or
+// the USB interface) appears or disappears — no app restart needed.
 //
-// Gdy easymidi jest niedostępny (moduł natywny niezbudowany pod ABI Electrona)
-// albo brak wyjścia MIDI — działamy w trybie demo: API odpowiada, nic nie wysyła.
+// When easymidi is unavailable (native module not built for Electron's ABI)
+// or there is no MIDI output — we run in demo mode: the API responds, nothing
+// is sent.
 
 const fs = require('fs');
 
@@ -13,20 +14,21 @@ let easymidi = null;
 try {
   easymidi = require('easymidi');
 } catch (err) {
-  console.warn('[midi] easymidi niedostępny, tryb demo:', err.message);
+  console.warn('[midi] easymidi unavailable, demo mode:', err.message);
 }
 
-// Audyt urządzeń MIDI — BEZWYCIEKOWE wykrywanie hot-plug.
+// MIDI device audit — LEAK-FREE hot-plug detection.
 //
-// PROBLEM: `easymidi.getOutputs()`/`getInputs()` tworzy natywny obiekt
-// `@julusian/midi`, który otwiera /dev/snd/seq; `closePort()` NIE zamyka tego fd
-// (zwalnia dopiero GC). Przy pollingu co 30 s klienci narastali i przy 68 klientach
-// sekwencer ALSA zaczął zwracać "Cannot allocate memory" — całe MIDI padło.
+// PROBLEM: `easymidi.getOutputs()`/`getInputs()` creates a native
+// `@julusian/midi` object that opens /dev/snd/seq; `closePort()` does NOT close
+// that fd (only GC does). With 30 s polling the clients kept growing and at 68
+// clients the ALSA sequencer started returning "Cannot allocate memory" — all
+// MIDI died.
 //
-// ROZWIĄZANIE: w pętli pollingu NIE wołamy easymidi. Zamiast tego czytamy
-// /proc/asound/seq/clients (czysty odczyt pliku, zero klientów seq) i wywołujemy
-// enumerację easymidi TYLKO gdy sygnatura portów GrandOrgue się zmieniął
-// (GO start/stop/restart, domknięcie nadliczbowych instancji).
+// SOLUTION: the polling loop does NOT call easymidi. Instead it reads
+// /proc/asound/seq/clients (a pure file read, zero seq clients) and only runs
+// the easymidi enumeration when the GrandOrgue port signature actually changed
+// (GO start/stop/restart, closing duplicate instances).
 function grandOrgueSignature() {
   try {
     const txt = fs.readFileSync('/proc/asound/seq/clients', 'utf8');
@@ -60,9 +62,9 @@ class MidiEngine {
     this.outputs = [];
     this.output = null;
     this.currentName = null;
-    this.loadError = easymidi ? null : 'easymidi niezainstalowany/niezbudowany';
+    this.loadError = easymidi ? null : 'easymidi not installed/built';
     this.pollTimer = null;
-    /** Sygnatura portów GrandOrgue z ostatniej enumeracji (hot-plug bez wycieku). */
+    /** GrandOrgue port signature from the last enumeration (leak-free hot-plug). */
     this._goSig = null;
     this.init();
   }
@@ -80,10 +82,10 @@ class MidiEngine {
   }
 
   /**
-   * Które wyjście wybrać:
-   *  - ustawienie puste ("")      -> wymuszone demo (null)
-   *  - ustawienie = nazwa         -> to wyjście, jeśli nadal istnieje
-   *  - "auto"/brak ustawienia     -> pierwsze containing "GrandOrgue", reszta po kolei
+   * Which output to pick:
+   *  - empty setting ("")      -> forced demo (null)
+   *  - setting = name          -> that output, if it still exists
+   *  - "auto"/no setting       -> first one containing "GrandOrgue", then the rest
    */
   selectOutput() {
     const setting = this.store.getSetting('midiOutput');
@@ -106,20 +108,20 @@ class MidiEngine {
     try {
       this.output = new easymidi.Output(name);
       this.currentName = name;
-      console.log('[midi] aktywne wyjście MIDI:', name);
+      console.log('[midi] active MIDI output:', name);
     } catch (err) {
-      console.warn('[midi] nie udało się otworzyć wyjścia', name, '-', err.message);
+      console.warn('[midi] failed to open output', name, '-', err.message);
     }
   }
 
-  /** Hot-plug: reenumeracja urządzeń i przełączenie, jeśli lista się zmieniła.
+  /** Hot-plug: re-enumerate devices and switch if the list changed.
    *
-   *  BEZWYCIEKOWE: enumerację easymidi (która wycieka fd seq) wywołujemy tylko,
-   *  gdy sygnatura portów GrandOrgue w /proc się zmieniła — nie co 30 s. */
+   *  LEAK-FREE: the easymidi enumeration (which leaks seq fds) is only called
+   *  when the GrandOrgue port signature in /proc changed — not every 30 s. */
   refresh() {
     if (!easymidi) return;
     const sig = grandOrgueSignature();
-    if (sig === this._goSig) return; // brak zmiany portów GO — nie enumeruj, nie wyciekaj
+    if (sig === this._goSig) return; // GO ports unchanged — don't enumerate, don't leak
     this._goSig = sig;
     let outputs;
     try {
@@ -133,12 +135,12 @@ class MidiEngine {
 
     const desired = this.selectOutput();
     if (desired !== this.currentName) {
-      console.log('[midi] wykryto zmianę urządzeń MIDI, aktywne:', desired || '(tryb demo)');
+      console.log('[midi] MIDI device change detected, active:', desired || '(demo mode)');
       this.setOutput(desired);
     }
   }
 
-  /** Po zmianie ustawienia w store: przelicz wybór i przełącz. */
+  /** After a settings change in the store: recompute the choice and switch. */
   reconfigure() {
     this.setOutput(this.selectOutput());
   }
@@ -158,9 +160,9 @@ class MidiEngine {
     this.currentName = null;
   }
 
-  /** note-on z velocity 100 (on) lub 0 (off) — ten sam kontrakt co stary GOadapter.
-   *  @param {number} channel kanał MIDI (0-based); domyślnie 0 (stare zachowanie).
-   *    Warstwa mapowania podaje kanał per dywizja (pedał=0, man I=1, man II=2). */
+  /** note-on with velocity 100 (on) or 0 (off) — same contract as the old GOadapter.
+   *  @param {number} channel MIDI channel (0-based); defaults to 0 (old behaviour).
+   *    The mapping layer passes the channel per division (pedal=0, man I=1, man II=2). */
   sendNote(key, on, channel = 0) {
     if (!this.output) return;
     try {
@@ -170,18 +172,18 @@ class MidiEngine {
         channel: channel | 0,
       });
     } catch (err) {
-      // urządzenie mogło paść — najpierw ZAMKNIJ stary port (bez tego klient seq
-      // zostaje otwarty i wycieka), potem wyzeruj i pozwól kolejnej odsłuchowi
-      // przełączyć na nowe.
-      console.warn('[midi] wysłanie nuty nie powiodło się:', err.message);
+      // The device may be gone — first CLOSE the old port (otherwise the seq
+      // client stays open and leaks), then reset and let the next poll switch
+      // to the new one.
+      console.warn('[midi] note send failed:', err.message);
       try { this.output.close(); } catch (_) { /* ignore */ }
       this.output = null;
       this.currentName = null;
     }
   }
 
-  /** Wyłącza wszystkie piszczałki z znanego zakresu (jak stary /api/reset).
-   *  @param {number[]} [channels] kanały do wyczyszczenia (domyślnie [0]). */
+  /** Turn off all stops in the known range (like the old /api/reset).
+   *  @param {number[]} [channels] channels to clear (defaults to [0]). */
   reset(keys, channels = [0]) {
     if (!this.output) return;
     for (const key of keys || []) {
@@ -194,7 +196,7 @@ class MidiEngine {
   }
 
   status() {
-    // Bezwyciekowe odświeżenie (refresh enumeruje tylko przy zmianie portów GO).
+    // Leak-free refresh (refresh only enumerates when GO ports change).
     this.refresh();
     return {
       available: !!this.output,

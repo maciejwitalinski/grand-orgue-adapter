@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Division } from '../lib/types';
+import { divisionName } from '../lib/i18n';
 
 defineProps<{
   divisions: Division[];
@@ -22,7 +23,7 @@ defineEmits<{
     >
       <img v-if="div.icon" class="icon" :src="`/icons/${div.icon}.png`" alt="" />
       <div class="labels">
-        <div class="name">{{ div.name }}</div>
+        <div class="name">{{ divisionName(div.name) }}</div>
         <div class="sub">({{ div.subtitle }})</div>
       </div>
     </button>

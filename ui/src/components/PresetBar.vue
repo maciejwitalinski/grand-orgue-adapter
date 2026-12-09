@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { t } from '../lib/i18n';
+
 defineProps<{
   presets: string[];
   selected: string;
@@ -17,7 +19,7 @@ defineEmits<{
 <template>
   <footer class="preset-bar">
     <div class="presets">
-      <span class="label">Presety</span>
+      <span class="label">{{ t('presets.label') }}</span>
       <div class="buttons">
         <button
           v-for="id in presets"
@@ -27,14 +29,14 @@ defineEmits<{
           @click="$emit('select', id)"
         >
           <img src="/icons/icon_preset.png" alt="" />
-          <span>Preset {{ id }}</span>
+          <span>{{ t('presets.preset', { id }) }}</span>
         </button>
       </div>
     </div>
 
     <div class="right">
       <div class="master">
-        <span class="label">Wszystkie głosy</span>
+        <span class="label">{{ t('presets.allVoices') }}</span>
         <button class="switch" :class="{ on: allOn }" @click="$emit('master', !allOn)">
           <span class="knob"></span>
         </button>
@@ -42,13 +44,13 @@ defineEmits<{
 
       <div class="divider"></div>
 
-      <button class="reset" title="Wyłącz wszystko" @click="$emit('reset')">
+      <button class="reset" :title="t('presets.turnOffAll')" @click="$emit('reset')">
         <img src="/icons/icon_trash.png" alt="" />
       </button>
 
       <div class="state">
-        <div class="state-label">Stan bieżący</div>
-        <div class="state-count">{{ activeCount }} / {{ total }} piszczałek aktywnych</div>
+        <div class="state-label">{{ t('presets.currentState') }}</div>
+        <div class="state-count">{{ t('presets.activeStops', { active: activeCount, total }) }}</div>
       </div>
     </div>
   </footer>

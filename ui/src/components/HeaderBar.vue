@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Health } from '../lib/types';
+import { t } from '../lib/i18n';
 
 defineProps<{
   health: Health | null;
@@ -18,7 +19,7 @@ defineEmits<{
       <img class="logo" src="/icons/logo.png" alt="Grand Orgue" />
       <div class="titles">
         <h1>Grand Orgue</h1>
-        <div class="subtitle">Sterowanie piszczałek</div>
+        <div class="subtitle">{{ t('app.subtitle') }}</div>
       </div>
     </div>
 
@@ -26,7 +27,7 @@ defineEmits<{
       <div class="conn">
         <span class="dot" :class="health ? 'ok' : 'bad'"></span>
         <div class="conn-text">
-          <div class="conn-label">{{ health ? 'Połączono' : 'Rozłączono' }}</div>
+          <div class="conn-label">{{ health ? t('header.connected') : t('header.disconnected') }}</div>
           <div class="conn-church">{{ church }}</div>
         </div>
       </div>
@@ -35,7 +36,7 @@ defineEmits<{
         v-if="health"
         class="midi"
         :class="{ live: health.midi.available }"
-        :title="health.midi.available ? 'MIDI: ' + health.midi.output : 'Tryb demo — brak wyjścia MIDI'"
+        :title="health.midi.available ? t('header.midiTooltip', { output: health.midi.output }) : t('header.demoTooltip')"
       >
         <span class="midi-dot"></span>
         <span class="midi-label">MIDI</span>
@@ -43,14 +44,14 @@ defineEmits<{
 
       <button
         class="gear"
-        title="Mapowanie MIDI"
+        :title="t('header.mapping')"
         @click="$emit('open-mapping')"
       >
-        <img src="/icons/icon_note.png" alt="Mapowanie MIDI" />
+        <img src="/icons/icon_note.png" :alt="t('header.mapping')" />
       </button>
 
-      <button class="gear" title="Ustawienia" @click="$emit('open-settings')">
-        <img src="/icons/icon_gear.png" alt="Ustawienia" />
+      <button class="gear" :title="t('header.settings')" @click="$emit('open-settings')">
+        <img src="/icons/icon_gear.png" :alt="t('header.settings')" />
       </button>
     </div>
   </header>

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Grand Orgue — serwer</title>
+<title>Grand Orgue — server</title>
 <style>
   :root {
     --bg: #0b0d10; --panel: #14161b; --border: #23262d;
@@ -50,27 +50,65 @@
     <img src="../ui/public/icons/logo.png" alt="">
     <div>
       <h1>Grand Orgue</h1>
-      <div class="sub">Sterowanie piszczałek</div>
+      <div class="sub" id="subtitle"></div>
     </div>
   </div>
 
   <div class="card">
     <div class="url-box">
-      <div class="url" id="url" title="Kliknij, aby skopiować"></div>
+      <div class="url" id="url"></div>
     </div>
     <div class="copied" id="copied"></div>
     <div class="qr"><img id="qr" alt="QR"></div>
-    <div class="hint">Otwórz ten adres w Chrome na tablecie<br>(albo zeskanuj kod QR)</div>
-    <div class="status"><span class="dot" id="dot"></span><span id="statusText">łączenie…</span></div>
-    <button class="btn" id="open">Otwórz na tym komputerze</button>
+    <div class="hint" id="hint"></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText"></span></div>
+    <button class="btn" id="open"></button>
   </div>
 
 <script>
+  // Minimal i18n: Polish + English, auto-detected from the system locale.
+  const I18N = {
+    en: {
+      title: 'Grand Orgue — server',
+      subtitle: 'Organ stop control',
+      clickToCopy: 'Click to copy',
+      hint: 'Open this address in Chrome on your tablet<br>(or scan the QR code)',
+      connecting: 'connecting…',
+      openHere: 'Open on this computer',
+      copied: 'copied',
+      serverOkMidi: 'server running · MIDI: ',
+      serverOkDemo: 'server running · demo mode (no MIDI)',
+      serverDown: 'server not responding',
+    },
+    pl: {
+      title: 'Grand Orgue — serwer',
+      subtitle: 'Sterowanie piszczałek',
+      clickToCopy: 'Kliknij, aby skopiować',
+      hint: 'Otwórz ten adres w Chrome na tablecie<br>(albo zeskanuj kod QR)',
+      connecting: 'łączenie…',
+      openHere: 'Otwórz na tym komputerze',
+      copied: 'skopiowano',
+      serverOkMidi: 'serwer działa · MIDI: ',
+      serverOkDemo: 'serwer działa · tryb demo (brak MIDI)',
+      serverDown: 'serwer nie odpowiada',
+    },
+  };
+
+  const lang = ((navigator.language || 'en') + '').toLowerCase();
+  const L = lang.startsWith('pl') ? I18N.pl : I18N.en;
+  document.documentElement.lang = lang.startsWith('pl') ? 'pl' : 'en';
+  document.title = L.title;
+  document.getElementById('subtitle').textContent = L.subtitle;
+  document.getElementById('url').title = L.clickToCopy;
+  document.getElementById('hint').innerHTML = L.hint;
+  document.getElementById('statusText').textContent = L.connecting;
+  document.getElementById('open').textContent = L.openHere;
+
   const params = new URLSearchParams(location.search);
   const url = params.get('url') || '';
   const qr = params.get('qr') || '';
-  // card.html ładuje się jako file:// — względny fetch('/api/...') resolves do
-  // file:///api/... i zawsze upada. Używamy bezwzględnego URL serwera z parametru.
+  // card.html loads as file:// — a relative fetch('/api/...') resolves to
+  // file:///api/... and always fails. Use the absolute server URL from the query.
   const base = url.replace(/\/+$/, '');
   document.getElementById('url').textContent = url;
   document.getElementById('qr').src = qr;
@@ -78,13 +116,13 @@
   document.getElementById('url').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(url);
-      document.getElementById('copied').textContent = 'skopiowano';
+      document.getElementById('copied').textContent = L.copied;
       setTimeout(() => { document.getElementById('copied').textContent = ''; }, 1500);
     } catch (_) {}
   });
 
   document.getElementById('open').addEventListener('click', () => {
-    // w Electronie otworzy się w domyślnej przeglądarce systemowej
+    // In Electron this opens in the default system browser.
     window.open(url, '_blank');
   });
 
@@ -96,13 +134,13 @@
       const data = await res.json();
       dot.classList.add('ok');
       if (data.midi && data.midi.available) {
-        text.textContent = 'serwer działa · MIDI: ' + data.midi.output;
+        text.textContent = L.serverOkMidi + data.midi.output;
       } else {
-        text.textContent = 'serwer działa · tryb demo (brak MIDI)';
+        text.textContent = L.serverOkDemo;
       }
     } catch (_) {
       dot.classList.remove('ok');
-      text.textContent = 'serwer nie odpowiada';
+      text.textContent = L.serverDown;
     }
   }
   poll();
