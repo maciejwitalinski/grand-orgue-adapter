@@ -11,7 +11,7 @@
     "dev:electron": "wait-on tcp:5173 && cross-env GRAND_ORGUE_DEV_URL=http://localhost:5173 electron . --no-sandbox",
     "setup-sandbox": "sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox && echo \"OK: chrome-sandbox set (4755 root). You can remove --no-sandbox from the start/dev scripts.\"",
     "rebuild": "electron-rebuild -f -w easymidi",
-    "postinstall": "electron-rebuild -f -w easymidi || echo \"[grand-orgue] easymidi rebuild failed — the app runs in demo mode (no MIDI)\""
+    "postinstall": "node -e \"try { require('easymidi'); } catch (e) { console.log('[grand-orgue] WARNING: MIDI native module unavailable - the app will run in demo mode (no MIDI): ' + e.message); }\""
   },
   "dependencies": {
     "easymidi": "^3.2.0",
