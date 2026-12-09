@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Grand Orgue — serwer</title>
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #14161b; --border: #23262d;
+    --text: #e8e6e1; --muted: #8a8f98; --gold: #c9a45c; --green: #2fbf71; --red: #e05252;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 28px; gap: 22px; user-select: none;
+  }
+  .head { display: flex; align-items: center; gap: 14px; }
+  .head img { width: 44px; height: 44px; object-fit: contain; }
+  .head h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 26px; font-weight: 600; letter-spacing: .5px; }
+  .head .sub { color: var(--muted); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; margin-top: 2px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 26px 30px; display: flex; flex-direction: column; align-items: center; gap: 18px;
+    width: 100%; max-width: 460px;
+  }
+  .url-box { display: flex; align-items: center; gap: 10px; width: 100%; }
+  .url {
+    flex: 1; background: #0b0d10; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; font-size: 17px; font-family: 'Cascadia Code', Consolas, monospace;
+    color: var(--gold); cursor: pointer; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .url:hover { border-color: var(--gold); }
+  .qr { background: #0b0d10; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .qr img { width: 200px; height: 200px; display: block; image-rendering: pixelated; }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; line-height: 1.5; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+  .dot.ok { background: var(--green); }
+  .btn {
+    background: transparent; border: 1px solid var(--gold); color: var(--gold);
+    border-radius: 8px; padding: 10px 22px; font-size: 14px; cursor: pointer;
+  }
+  .btn:hover { background: rgba(201, 164, 92, .12); }
+  .copied { color: var(--green); font-size: 12px; height: 14px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <img src="../ui/public/icons/logo.png" alt="">
+    <div>
+      <h1>Grand Orgue</h1>
+      <div class="sub">Sterowanie piszczałek</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="url-box">
+      <div class="url" id="url" title="Kliknij, aby skopiować"></div>
+    </div>
+    <div class="copied" id="copied"></div>
+    <div class="qr"><img id="qr" alt="QR"></div>
+    <div class="hint">Otwórz ten adres w Chrome na tablecie<br>(albo zeskanuj kod QR)</div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">łączenie…</span></div>
+    <button class="btn" id="open">Otwórz na tym komputerze</button>
+  </div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const url = params.get('url') || '';
+  const qr = params.get('qr') || '';
+  // card.html ładuje się jako file:// — względny fetch('/api/...') resolves do
+  // file:///api/... i zawsze upada. Używamy bezwzględnego URL serwera z parametru.
+  const base = url.replace(/\/+$/, '');
+  document.getElementById('url').textContent = url;
+  document.getElementById('qr').src = qr;
+
+  document.getElementById('url').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      document.getElementById('copied').textContent = 'skopiowano';
+      setTimeout(() => { document.getElementById('copied').textContent = ''; }, 1500);
+    } catch (_) {}
+  });
+
+  document.getElementById('open').addEventListener('click', () => {
+    // w Electronie otworzy się w domyślnej przeglądarce systemowej
+    window.open(url, '_blank');
+  });
+
+  async function poll() {
+    const dot = document.getElementById('dot');
+    const text = document.getElementById('statusText');
+    try {
+      const res = await fetch(base + '/api/health');
+      const data = await res.json();
+      dot.classList.add('ok');
+      if (data.midi && data.midi.available) {
+        text.textContent = 'serwer działa · MIDI: ' + data.midi.output;
+      } else {
+        text.textContent = 'serwer działa · tryb demo (brak MIDI)';
+      }
+    } catch (_) {
+      dot.classList.remove('ok');
+      text.textContent = 'serwer nie odpowiada';
+    }
+  }
+  poll();
+  setInterval(poll, 3000);
+</script>
+</body>
+</html>

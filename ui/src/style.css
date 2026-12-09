@@ -1,0 +1,44 @@
+:root {
+  --bg: #0b0d10;
+  --panel: #14161b;
+  --card: #16181d;
+  --border: #23262d;
+  --border-soft: #1c1f25;
+  --text: #e8e6e1;
+  --muted: #8a8f98;
+  --gold: #c9a45c;
+  --gold-dim: #8a744a;
+  --green: #2fbf71;
+  --switch-off: #3a3f47;
+  --red: #e05252;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+}

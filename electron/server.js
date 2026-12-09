@@ -1,0 +1,209 @@
+// Serwer HTTP: statyczny UI (Vue build) + API sterowania organem.
+// Świadomie bez zależności od Electrona — da się odpalić go gołym node do testów.
+
+const express = require('express');
+const path = require('path');
+
+const VERSION = '1.0.0';
+
+/**
+ * @param {object} opts
+ * @param {object} opts.organ  konfiguracja organu (organ.json)
+ * @param {import('./midi').MidiEngine} opts.midi
+ * @param {import('./store').Store} opts.store
+ * @param {string} opts.uiDist katalog z zbudowanym UI
+ * @param {import('./midi-input').MidiInputEngine} [opts.midiInput] silnik nasłuchu
+ * @param {import('./mapping').MappingEngine} [opts.mapping] silnik mapowania/routingu
+ */
+function createServer({ organ, midi, store, uiDist, midiInput, mapping }) {
+  const app = express();
+  app.use(express.json());
+
+  // CORS: okno desktopowe (card.html, origin file://) i tablet (inna origin w LAN)
+  // muszą odpytywać API cross-origin. Serwer jest lokalny/zaufany -> * + obsługa
+  // preflight (OPTIONS), inaczej fetch z file:// dostaje CORS error zamiast JSON-a.
+  app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+
+  const allKeys = organ.divisions.flatMap((d) => d.stops.map((s) => s.key));
+  const allChannels = [0, 1, 2, 3, 4]; // kanały do resetu (pedał/man/stopy)
+
+  /**
+   * Tłumaczy klucz stopu (z organ.json, np. 83) na (nutę, kanał) wg mapowania.
+   * Gdy mapowanie wyłączone lub klucz nie jest zmapowany -> fallback (key, 0),
+   * czyli stare zachowanie. Dzięki temu tablet może dalej wysyłać /api/piston
+   * z kluczem, a appka samą tłumaczy na zmapowaną nutę na kanałze stopów.
+   */
+  function resolveStop(key) {
+    if (mapping) {
+      const cfg = mapping.getConfig();
+      if (cfg.enabled) {
+        const stop = cfg.stops.find((s) => s.stopKey === key);
+        if (stop) return { note: stop.note, channel: cfg.channels.stops | 0 };
+      }
+    }
+    return { note: key, channel: 0 };
+  }
+
+  app.get('/api/health', (req, res) => {
+    res.json({
+      ok: true,
+      version: VERSION,
+      organ: organ.name,
+      church: organ.church,
+      midi: midi.status(),
+    });
+  });
+
+  app.get('/api/organ', (req, res) => res.json(organ));
+
+  app.get('/api/presets', (req, res) => res.json(store.getPresets()));
+
+  app.put('/api/presets/:id', (req, res) => {
+    const id = String(req.params.id);
+    if (!/^[1-8]$/.test(id)) return res.status(400).json({ error: 'preset id musi być 1-8' });
+    const stops = req.body && req.body.stops;
+    if (!Array.isArray(stops)) return res.status(400).json({ error: 'stops (tablica) wymagane' });
+    store.savePreset(id, stops);
+    res.json({ status: 'ok' });
+  });
+
+  app.patch('/api/piston', (req, res) => {
+    const { key, on } = req.body || {};
+    if (typeof key !== 'number') return res.status(400).json({ error: 'key (number) wymagany' });
+    const { note, channel } = resolveStop(key);
+    midi.sendNote(note, !!on, channel);
+    res.json({ status: 'ok' });
+  });
+
+  app.patch('/api/pistons', (req, res) => {
+    const pistons = req.body && req.body.pistons;
+    if (!Array.isArray(pistons)) return res.status(400).json({ error: 'pistons (tablica) wymagane' });
+    for (const p of pistons) {
+      const { note, channel } = resolveStop(p.key);
+      midi.sendNote(note, !!p.on, channel);
+    }
+    res.json({ status: 'ok' });
+  });
+
+  app.patch('/api/reset', (req, res) => {
+    midi.reset(allKeys, allChannels);
+    res.json({ status: 'ok' });
+  });
+
+  app.get('/api/midi/outputs', (req, res) => res.json(midi.status()));
+
+  // ---- NASŁUCH WEJŚĆ (fizyczne klawiatury) ----
+
+  app.get('/api/midi/inputs', (req, res) => {
+    if (!midiInput) return res.status(501).json({ error: 'midi-input niedostępny' });
+    res.json(midiInput.status());
+  });
+
+  app.post('/api/midi/inputs/open', (req, res) => {
+    if (!midiInput) return res.status(501).json({ error: 'midi-input niedostępny' });
+    const { name } = req.body || {};
+    if (!name) return res.status(400).json({ error: 'name wymagane' });
+    const ok = midiInput.open(name);
+    res.json({ ok, status: midiInput.status() });
+  });
+
+  app.post('/api/midi/inputs/close', (req, res) => {
+    if (!midiInput) return res.status(501).json({ error: 'midi-input niedostępny' });
+    const { name } = req.body || {};
+    if (!name) return res.status(400).json({ error: 'name wymagane' });
+    midiInput.closePort(name);
+    res.json({ ok: true, status: midiInput.status() });
+  });
+
+  // ---- TRYB LEARN (wykrywanie nut z urządzenia) ----
+
+  app.post('/api/mapping/learn/start', (req, res) => {
+    if (!midiInput) return res.status(501).json({ error: 'midi-input niedostępny' });
+    const { input } = req.body || {};
+    if (!input) return res.status(400).json({ error: 'input (nazwa portu) wymagane' });
+    const result = midiInput.startLearn(input);
+    res.json(result);
+  });
+
+  app.post('/api/mapping/learn/stop', (req, res) => {
+    if (!midiInput) return res.status(501).json({ error: 'midi-input niedostępny' });
+    res.json(midiInput.stopLearn());
+  });
+
+  app.get('/api/mapping/learn', (req, res) => {
+    if (!midiInput) return res.status(501).json({ error: 'midi-input niedostępny' });
+    res.json({ events: midiInput.getLearnEvents(), learning: midiInput.status().learning });
+  });
+
+  app.delete('/api/mapping/learn', (req, res) => {
+    if (!midiInput) return res.status(501).json({ error: 'midi-input niedostępny' });
+    midiInput.clearLearn();
+    res.json({ ok: true });
+  });
+
+  // ---- MAPowanie / routing ----
+
+  app.get('/api/mapping', (req, res) => {
+    if (!mapping) return res.status(501).json({ error: 'mapping niedostępny' });
+    res.json(mapping.status());
+  });
+
+  app.put('/api/mapping', (req, res) => {
+    if (!mapping) return res.status(501).json({ error: 'mapping niedostępny' });
+    const cfg = mapping.setConfig(req.body || {});
+    res.json({ status: 'ok', config: cfg });
+  });
+
+  app.patch('/api/mapping/enabled', (req, res) => {
+    if (!mapping) return res.status(501).json({ error: 'mapping niedostępny' });
+    const enabled = mapping.setEnabled(!!(req.body && req.body.enabled));
+    res.json({ status: 'ok', enabled });
+  });
+
+  app.post('/api/mapping/auto-assign', (req, res) => {
+    if (!mapping) return res.status(501).json({ error: 'mapping niedostępny' });
+    const { firstNote, respectKeyboard } = req.body || {};
+    const result = mapping.autoAssignStops({ firstNote, respectKeyboard });
+    res.json({ status: 'ok', ...result });
+  });
+
+  app.get('/api/mapping/collisions', (req, res) => {
+    if (!mapping) return res.status(501).json({ error: 'mapping niedostępny' });
+    res.json(mapping.findCollisions());
+  });
+
+  /** Stop toggle z tableta: { note, on } -> kanał stopów. */
+  app.post('/api/mapping/stop', (req, res) => {
+    if (!mapping) return res.status(501).json({ error: 'mapping niedostępny' });
+    const { note, on } = req.body || {};
+    if (typeof note !== 'number') return res.status(400).json({ error: 'note (number) wymagany' });
+    mapping.sendStop(note, !!on);
+    res.json({ status: 'ok' });
+  });
+
+  app.put('/api/settings', (req, res) => {
+    const { midiOutput } = req.body || {};
+    if (midiOutput !== undefined) {
+      store.setSetting('midiOutput', midiOutput);
+      midi.reconfigure(); // "auto" / "" / nazwa — przelicza wybór wg selectOutput()
+    }
+    res.json({ status: 'ok', settings: store.getSettings() });
+  });
+
+  // Statyczny UI + fallback SPA
+  app.use(express.static(uiDist));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(uiDist, 'index.html'));
+  });
+
+  return app;
+}
+
+module.exports = { createServer, VERSION };

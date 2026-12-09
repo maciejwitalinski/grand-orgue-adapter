@@ -1,0 +1,28 @@
+{
+  "name": "grand-orgue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Grand Orgue — sterowanie piszczałkami. Electron serwuje UI (Vue) i backend MIDI do GrandOrgue.",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron . --no-sandbox",
+    "build": "npm --prefix ui run build",
+    "dev": "concurrently -k -n ui,electron \"npm --prefix ui run dev\" \"npm run dev:electron\"",
+    "dev:electron": "wait-on tcp:5173 && cross-env GRAND_ORGUE_DEV_URL=http://localhost:5173 electron . --no-sandbox",
+    "setup-sandbox": "sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox && echo \"OK: chrome-sandbox ustawiony (4755 root). Możesz usunąć --no-sandbox ze skryptów start/dev.\"",
+    "rebuild": "electron-rebuild -f -w easymidi",
+    "postinstall": "electron-rebuild -f -w easymidi || echo \"[grand-orgue] rebuild easymidi nieudany — aplikacja dziala w trybie demo (bez MIDI)\""
+  },
+  "dependencies": {
+    "easymidi": "^3.2.0",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.1",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^33.3.1",
+    "wait-on": "^8.0.2"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "name": "Skrzatusz",
+  "church": "Skrzatusz",
+  "divisions": [
+    {
+      "id": "manwal-i",
+      "name": "Manuał I",
+      "subtitle": "Hauptwerk",
+      "icon": "div_grandorgue",
+      "stops": [
+        { "name": "Bordun 16'",           "key": 83,  "pipe": "pipe_silver_01" },
+        { "name": "Principal 8'",         "key": 84,  "pipe": "pipe_silver_02" },
+        { "name": "Fugara 8'",            "key": 85,  "pipe": "pipe_silver_03" },
+        { "name": "Flute harmonique 8'",  "key": 86,  "pipe": "pipe_silver_04" },
+        { "name": "Octave 4'",            "key": 87,  "pipe": "pipe_silver_05" },
+        { "name": "Quinte 2 2/3'",        "key": 88,  "pipe": "pipe_silver_06" },
+        { "name": "Octave 2'",            "key": 89,  "pipe": "pipe_silver_07" },
+        { "name": "Cornett 4f",           "key": 90,  "pipe": "pipe_cluster_01" },
+        { "name": "Mixtur 3f",            "key": 91,  "pipe": "pipe_cluster_02" }
+      ]
+    },
+    {
+      "id": "manwal-ii",
+      "name": "Manuał II",
+      "subtitle": "Rückpositiv",
+      "icon": "div_positif",
+      "stops": [
+        { "name": "Geigenprincipal 8'",  "key": 92,  "pipe": "pipe_silver_08" },
+        { "name": "Gedact 8'",           "key": 93,  "pipe": "pipe_silver_09" },
+        { "name": "Viola di Gamba 8'",   "key": 94,  "pipe": "pipe_silver_10" },
+        { "name": "Praestant 4'",        "key": 95,  "pipe": "pipe_silver_11" },
+        { "name": "Flauto dolce 4'",     "key": 96,  "pipe": "pipe_silver_12" }
+      ]
+    },
+    {
+      "id": "pedal",
+      "name": "Pedał",
+      "subtitle": "Pedal",
+      "icon": "div_pedale",
+      "stops": [
+        { "name": "Violon 16'",    "key": 97,  "pipe": "pipe_wood_01" },
+        { "name": "Subbass 16'",   "key": 98,  "pipe": "pipe_gold_01" },
+        { "name": "Octavbass 8'",  "key": 99,  "pipe": "pipe_gold_02" },
+        { "name": "Bassflote 8'",  "key": 100, "pipe": "pipe_gold_03" },
+        { "name": "Posaune 16'",   "key": 101, "pipe": "pipe_gold_04" }
+      ]
+    },
+    {
+      "id": "koppily",
+      "name": "Koppler",
+      "subtitle": "Couplers",
+      "icon": "div_recit",
+      "stops": [
+        { "name": "Coupler 1",  "key": 102, "pipe": "pipe_silver_13" },
+        { "name": "Coupler 2",  "key": 103, "pipe": "pipe_silver_14" }
+      ]
+    }
+  ]
+}
