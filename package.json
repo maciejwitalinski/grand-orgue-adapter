@@ -19,10 +19,13 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
-    "@electron/rebuild": "^3.7.1",
+    "@electron/rebuild": "^4.2.1",
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
-    "electron": "^33.3.1",
+    "electron": "^45.7.0",
     "wait-on": "^8.0.2"
+  },
+  "overrides": {
+    "tar": "^8.1.6"
   }
 }
