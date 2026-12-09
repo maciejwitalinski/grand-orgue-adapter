@@ -39,6 +39,10 @@ const en: Record<string, DictValue> = {
   'settings.saved': 'Saved',
   'settings.saving': 'Saving…',
   'settings.save': 'Save',
+  'settings.language': 'Language',
+  'settings.langAuto': 'Auto (system language)',
+  'settings.langPl': 'Polski',
+  'settings.langEn': 'English',
 
   'mapping.title': 'MIDI Mapping',
   'mapping.loading': 'Loading…',
@@ -121,6 +125,10 @@ const pl: Record<string, DictValue> = {
   'settings.saved': 'Zapisano',
   'settings.saving': 'Zapisywanie…',
   'settings.save': 'Zapisz',
+  'settings.language': 'Język',
+  'settings.langAuto': 'Auto (język systemowy)',
+  'settings.langPl': 'Polski',
+  'settings.langEn': 'English',
 
   'mapping.title': 'Mapowanie MIDI',
   'mapping.loading': 'Ładowanie…',
@@ -181,7 +189,40 @@ function detectLocale(): Locale {
   return lang.toLowerCase().startsWith('pl') ? 'pl' : 'en';
 }
 
-export const locale = ref<Locale>(detectLocale());
+export type LocaleSetting = 'auto' | Locale;
+
+const LOCALE_STORAGE_KEY = 'grandOrgueLocale';
+
+function loadStoredLocale(): LocaleSetting {
+  try {
+    const v = localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (v === 'pl' || v === 'en') return v;
+  } catch (_) {
+    /* private mode / storage unavailable */
+  }
+  return 'auto';
+}
+
+/** User's language preference: 'auto' (system) or an explicit locale. */
+export const localeSetting = ref<LocaleSetting>(loadStoredLocale());
+
+export const locale = ref<Locale>(
+  localeSetting.value === 'auto' ? detectLocale() : localeSetting.value
+);
+
+/** Applies a language preference immediately and persists it. */
+export function setLocaleSetting(value: LocaleSetting) {
+  localeSetting.value = value;
+  try {
+    localStorage.setItem(LOCALE_STORAGE_KEY, value);
+  } catch (_) {
+    /* ignore */
+  }
+  locale.value = value === 'auto' ? detectLocale() : value;
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = locale.value;
+  }
+}
 
 function interpolate(
   s: string,

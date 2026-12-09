@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { api } from '../lib/api';
-import { t } from '../lib/i18n';
+import { localeSetting, setLocaleSetting, t } from '../lib/i18n';
+import type { LocaleSetting } from '../lib/i18n';
 import type { MidiStatus } from '../lib/types';
 
 const props = defineProps<{
@@ -60,6 +61,19 @@ async function save() {
         <p v-else-if="midi && !midi.available && selected !== ''" class="warn">
           {{ t('settings.noOutput') }}
         </p>
+      </div>
+
+      <div class="field">
+        <label for="lang">{{ t('settings.language') }}</label>
+        <select
+          id="lang"
+          :value="localeSetting"
+          @change="setLocaleSetting(($event.target as HTMLSelectElement).value as LocaleSetting)"
+        >
+          <option value="auto">{{ t('settings.langAuto') }}</option>
+          <option value="pl">{{ t('settings.langPl') }}</option>
+          <option value="en">{{ t('settings.langEn') }}</option>
+        </select>
       </div>
 
       <div class="actions">
@@ -136,6 +150,10 @@ async function save() {
   padding: 10px 12px;
   font-size: 14px;
   cursor: pointer;
+}
+
+.field + .field {
+  margin-top: 18px;
 }
 
 .warn {
